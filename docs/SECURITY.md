@@ -8,6 +8,34 @@ This is engineering scaffolding; no independent audit or production assurance. T
 - TOTP standard RFC 6238 using OTPAuth, 6 digits/30s ±1 window, reject reuse via last accepted time step within transaction. Seed AES-256-GCM with random IV and member ID associated data, server-only external encryption key. Enrollment requires fresh session ≤5min, pending secret bound to session for 5min, bounded attempts, QR/manual key no-store; confirm then auth_version++ and revoke all sessions. TOTP optional to enroll, mandatory once enabled. No self-service disable or fallback implemented. Administrator TOTP mandate and passkeys are suggested later, not client decisions.
 - No secrets in error logs. Domain SQL scope rules, RLS on contacts' related domain data, no public grants, app role scoped to read domain/insert ballots/auth only. Server checks both layouts and every sensitive API. Browser never gets database credentials or session token JSON. Audit essential auth and successful vote actions, not all failures yet.
 
+## Added in 0.2.0
+| Threat | Control |
+|---|---|
+| Administrator impersonates a member by changing their contacts or factor | No column grant on phone/email/is_admin; enrolled TOTP cannot be cleared by the web login; two-person identity requests; the affected member and previous email are notified |
+| Administrator manipulates a vote | No grant on status, electorate, results; ballots insert-only for the actor; choices hidden while open; result snapshot hashed at certification |
+| Temp-table shadowing of definer functions (found in 001: `pg_temp` was searched first) | Every function pins `search_path = portal, pg_catalog, pg_temp`; TEMP revoked from PUBLIC |
+| Stolen idle session | Step-up within 10 minutes for sensitive actions; members see and end their sessions; suspension or role change ends sessions at once |
+| Enumeration by response time | SMS is sent after the response (`after()`); same body for unknown numbers |
+| SMS pumping, brute force | Per phone, per IP (trusted proxies only), global per minute, per day; five attempts per stage; lockouts raise a security alert |
+| XSS, clickjacking | Nonce CSP without `unsafe-inline`, `frame-ancestors 'none'`, React escaping, bidi control characters stripped from input |
+| CSRF | SameSite=Strict, exact Origin match and JSON content type on every mutation |
+| Malicious upload | Content sniffing, macro-enabled Office refused, ClamAV, quarantine when scanning fails, attachment + sandbox CSP |
+| Spreadsheet formula injection / zip bomb | Exports neutralized; 20 MB decompressed cap; no formula evaluation |
+| Audit forgery | Insert-only, only in the actor's own name; before login only `auth` events |
+| Leak through attachments | Publishing refuses a board or private document on an all-member poll or meeting |
+
+## Known limits
+- The database owner or host administrator can alter anything. Tamper evidence against them needs off-host log/backup copies.
+- `members`, `sessions` and login tables have no RLS: the web login must look people up before anyone is authenticated. A code-execution compromise of the web service exposes contacts. Keep the service private and patched.
+- An administrator can create a new member and give them a board seat, which could supply a colluding approver. Mitigation: creation and seat changes are audited and every board member is notified.
+- Someone who knows a member's number can use up that number's three codes per ten minutes. Needs ingress bot control.
+- A signed-in member learns whether a phone or email is already registered when requesting a contact change.
+- SMS and email codes are not phishing-resistant (O09).
+- Reviewed here by the implementing agent and automated tests only. This is not an independent audit.
+
+## Compliance questions for qualified advice (O05)
+Lawful basis and privacy notice; data residency and cross-border transfer to the SMS provider under PDPL; retention and erasure against append-only governance records; breach notification; processor agreements; validity of electronic votes and minutes under the cooperative's bylaws. No compliance claim is made.
+
 ## Before any production approval
 - Registered live SMS/email provider accounts, sender approval, distinct services with 6-digit codes, email integration, carrier delivery Saudi Arabia test, test failure/replay/limits. WhatsApp optional only after business/template approval. Confirm privacy/data location and provider terms with authorized client; do not make legal claims.
 - Distributed ingress/WAF IP/device rate limiting and bot controls (trust forwarding chain only after deployment architecture confirmed), enumeration timing review, global quota budget/alerts, rate counter expiration and flow/session cleanup; prevent large body at ingress. Provider availability/runbook.

@@ -1,15 +1,41 @@
-# Local operations and production gates
-## Setup
-1. Node 24, npm, fresh PostgreSQL 16+ (not an existing business database). Run npm ci. Copy .env.example to .env.local; secrets in local/private vault, not Git. Generate TOTP_ENCRYPTION_KEY with cryptographically secure 32 bytes.
-2. Create dedicated database owner and login role named abyar_app through credential manager or DB admin. No password in SQL, no owner membership or BYPASSRLS. Owner connection only for migration/bootstrap, runtime connection only for web. Require verified TLS for remote data. Do not set PG SSL verification off.
-3. npm run db:migrate with MIGRATION_DATABASE_URL. Then apply db/grants.sql as owner; e.g., use authorized psql connection without exposing connection strings on command line. Check role permissions. Migration script tracks checksum; forward-only migration, restore backup if failed. Only explicit authorized operator provisions initial director: set BOOTSTRAP_ADMIN_NAME, BOOTSTRAP_ADMIN_PHONE, BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_NUMBER in protected environment and run npm run db:bootstrap. Never use real contacts in dev or commit them. Bootstrap doesn't send OTP or create passwords. Subsequent members through planned admin workflow.
-4. Configure Twilio Verify phone service and distinct Verify email service; configure supported email delivery integration/verified sender, 6-digit codes, permitted countries, credentials/scoped API keys, provider caps. Default PHONE_CHANNEL=sms. Optional whatsapp requires provider approval; change only after testing. Real billing may apply, do not send without user authorization. SMS+email mandatory, no mock runtime. Read official provider documentation in References.
-5. npm run dev; app runs on localhost:3000, APP_ORIGIN exactly matches browser. For a protected build, npm run build can run without runtime secrets; npm start is blocked for auth unless PRODUCTION_APPROVED=true and HTTPS APP_ORIGIN. Use isolated staging and approved staging provider sandbox. Do not bypass gate for a public demo.
-6. npm test and npm run build. No automatic remote Actions billing. Use disposable DB integration and browser acceptance before deployment.
+# Operations runbook
+Production gates and costs are in DEPLOYMENT.md.
 
-## Recovery / operations (not implemented)
-Verify identity out-of-band with authorized company representative, record ticket/approval with two-person review for director or lost factors, revoke existing sessions and flows, rotate verified contacts or reset TOTP only after approved procedure, alert previous channels, require fresh normal verification. Do not use email or phone as TOTP bypass. Build audited recovery tool and test before enrolling real members. Avoid ad hoc SQL resets.
-Backups encrypted with tested restore and separately protected key material; audit exports protected; cleanup expired flows/sessions/limits according to approved retention, outbox retries, budget, monitoring and incident response. No external systems configured or paid for. Infrastructure and privacy signoff before deploying.
+## Local setup
+1. Node 24 and `npm ci`. Copy `.env.example` to `.env.local`.
+2. Database: set `DEV_OWNER_PASSWORD`, `DEV_APP_PASSWORD`, `DEV_WORKER_PASSWORD` and run `docker compose up db clamav`, or use any empty PostgreSQL 16+ with an owner and the logins `abyar_app` and `abyar_worker` (no superuser, no BYPASSRLS, not members of the owner).
+3. `npm run db:migrate` applies migrations and then `db/grants.sql`. If a role was created later, run it again.
+4. First administrator: set `BOOTSTRAP_ADMIN_NAME/PHONE/EMAIL/NUMBER` in a protected environment and run `npm run db:bootstrap`. It refuses to run twice. Everyone else is added in the portal.
+5. `npm run dev` for the site, `npm run worker` for the worker (`-- --once` for one cycle). Without Twilio credentials nobody can sign in, by design; to look around use `npm run build && npm run preview:synthetic`.
+
+## Routine
+| What | How |
+|---|---|
+| Worker | One instance. Closes polls, reminds 24 h before meetings, purges expired login data. Safe to restart. |
+| Backup | `BACKUP_DATABASE_URL=… BACKUP_KEY_FILE=… FILE_STORAGE_DIR=… scripts/backup.sh <dir>` daily, copy off-host, keep the key elsewhere |
+| Restore | `RESTORE_DATABASE_URL=… BACKUP_KEY_FILE=… RESTORE_FILES_DIR=… scripts/restore.sh <backup>` into an empty database, then `db:migrate`. Refuses a non-empty target. Drill quarterly. |
+| Logs | One JSON object per line on stdout. Alert on `error`, `worker.failed`, `db.pool_error`, `auth.sms_budget_exhausted`, repeated `auth.flow_locked`, `access.denied`, `file.infected` |
+
+## Account recovery
+Lost phone, email or authenticator: a board member verifies the person outside the portal, submits a request under «طلبات الهوية» with an evidence reference, and a **different** board member approves. Requires the recovery policy to be recorded in Settings. If the administrator is unavailable, two other board members can do it. There is no other path; never edit members with ad hoc SQL.
+
+## Incidents
+1. Contain: suspend the account (ends its sessions immediately) or stop the web container. Revoke the affected credential at its provider.
+2. Preserve: take a backup and copy the logs before changing anything.
+3. Assess with the audit export: `login.*`, `identity.*`, `member.*`, `setting.*`, `document.downloaded`, `export.created`.
+4. Rotate: database passwords, Twilio key. Ending every session needs an owner-approved statement incrementing `auth_version`.
+5. Notify the owner; legal decides on regulator and member notification (O05). Record cause and follow-up.
+
+## Troubleshooting
+| Symptom | Cause |
+|---|---|
+| Login says service unavailable | Configuration incomplete, or production build without staging/approval gate. See the `error` log line, then `src/server/config.mjs` |
+| Code never arrives, no error shown | Same answer is shown on purpose. Check `auth.delivery_failed`, `auth.start_limited`, `auth.sms_budget_exhausted` |
+| `permission denied` after a migration | Grants missing: run `npm run db:migrate` |
+| Upload stays «بانتظار الفحص» | Scanner unreachable; fix it and press «إعادة الفحص» |
+| Every POST returns 403 | `APP_ORIGIN` differs from the browser address |
+| Formal vote cannot be created | No approved rule registered (O01) |
+| Migration checksum changed | An applied file was edited. Restore it; add a new migration |
 
 ## References
 - Twilio Verify start/check: https://www.twilio.com/docs/verify/api/verification ; https://www.twilio.com/docs/verify/api/verification-check
