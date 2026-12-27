@@ -1,5 +1,8 @@
 import {NextResponse} from 'next/server';
 import QRCode from 'qrcode';
+import {clientIp,readBounded} from '../../../../src/server/http.mjs';
+import {AppError} from '../../../../src/server/errors.mjs';
+import {log} from '../../../../src/server/log.mjs';
 import {runtime,cookieNames,cookieOpts} from '../../../../src/server/runtime.mjs';
 export const dynamic='force-dynamic';
 const json=(body,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
@@ -17,19 +20,20 @@ export async function POST(req,{params}){
  try{
   const {cfg,auth}=runtime();
   if(req.headers.get('origin')!==cfg.origin||!req.headers.get('content-type')?.startsWith('application/json'))return json({error:'Forbidden'},403);
-  const bodyText=await req.text();if(bodyText.length>2048)return json({error:'Invalid request'},413);
+  let bodyText;try{bodyText=(await readBounded(req,2048)).toString('utf8');}catch(e){if(e instanceof AppError)return json({error:'Invalid request'},413);throw e;}
   let body;try{body=JSON.parse(bodyText);}catch{return invalid();}
   if(!body||typeof body!=='object'||Array.isArray(body))return invalid();
   const {action}=await params,names=cookieNames(cfg.secure);
   const flow=req.cookies.get(names.flow)?.value,session=req.cookies.get(names.session)?.value;
+  const ip=clientIp(req.headers,cfg.proxyHops);
   const set=(res,n,val,age)=>res.cookies.set(n,val,cookieOpts(cfg.secure,age));
   if(action==='start'){
-   const r=await auth.begin(body.phone);if(!r.ok)return invalid();
+   const r=await auth.begin(body.phone,{ip});if(!r.ok)return invalid();
    if(flow)await auth.cancelFlow(flow);
    const res=json({stage:'phone'});set(res,names.flow,r.token,600);return res;
   }
   if(action==='check'){
-   const r=await auth.check(flow,body.code);if(!r)return invalid();
+   const r=await auth.check(flow,body.code,{ip,device:req.headers.get('user-agent')});if(!r)return invalid();
    const res=json({stage:r.stage});
    if(r.token){await auth.logout(session);set(res,names.flow,'',0);set(res,names.session,r.token,28800);}
    return res;
@@ -38,6 +42,8 @@ export async function POST(req,{params}){
    await auth.cancelFlow(flow); if(action==='logout')await auth.logout(session);
    const res=json({stage:'start'});set(res,names.flow,'',0);if(action==='logout')set(res,names.session,'',0);return res;
   }
+  if(action==='stepup'){const r=await auth.stepUpStart(session);return r?json(r):invalid();}
+  if(action==='stepup-check'){const r=await auth.stepUpCheck(session,body.code);return r?json(r):invalid();}
   if(action==='enroll'){
    const r=await auth.enroll(session);if(!r)return invalid();
    return json({secret:r.secret,qr:await QRCode.toDataURL(r.uri,{margin:2,width:256})});
@@ -47,5 +53,5 @@ export async function POST(req,{params}){
    const res=json({stage:'start'});set(res,names.session,'',0);set(res,names.flow,'',0);return res;
   }
   return json({error:'Not found'},404);
- }catch{return json({error:'الخدمة غير متاحة حالياً.'},503);}
+ }catch(e){log('error',{event:'auth',kind:e?.code||e?.constructor?.name});return json({error:'الخدمة غير متاحة حالياً.'},503);}
 }

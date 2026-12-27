@@ -1,15 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {PGlite} from '@electric-sql/pglite';
 import {TOTP,Secret} from 'otpauth';
 import {randomBytes} from 'node:crypto';
+import {testDb} from './helpers/db.mjs';
 import {createAuth,hash} from '../src/server/auth.mjs';
 import {castVote,listPolls,pollDetail} from '../src/server/voting.mjs';
-const sql=await readFile(new URL('../db/migrations/001_foundation.sql',import.meta.url),'utf8');
-const grants=await readFile(new URL('../db/grants.sql',import.meta.url),'utf8');
-const pg=new PGlite();await pg.exec('BEGIN;'+sql+'COMMIT;');await pg.exec('CREATE ROLE abyar_app NOLOGIN;'+grants);
-const db={tx:fn=>pg.transaction(async c=>{await c.query('SET LOCAL ROLE abyar_app');await c.query('SET LOCAL search_path=portal,pg_catalog');return fn(c);})};
+const env=await testDb(),{pg,db}=env;
 const fake={sent:[],codes:new Map(),async send(kind,to){const sid=kind+'-'+this.sent.length;this.sent.push({kind,to,sid});this.codes.set(sid,kind==='phone'?'111111':'222222');return sid;},async check(kind,sid,code){if(this.codes.get(sid)!==code)return false;this.codes.delete(sid);return true;}};
 const auth=createAuth({db,provider:fake,key:randomBytes(32)});
 const create=async(no,board=false,admin=false)=>{const phone='+9665000000'+no,email='m'+no+'@example.invalid';const m=(await pg.query('INSERT INTO portal.members(member_no,name,phone,email,is_board,is_admin) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[no,'Synthetic '+no,phone,email,board,admin])).rows[0];return {...m,phone,email};};
@@ -70,4 +66,4 @@ test('future poll rejected even for eligible member',async()=>{
  assert.equal(await castVote(auth,boardSession,p,opt),false);
 });
 test('logout revokes token',async()=>{await auth.logout(boardSession);assert.equal(await auth.member(boardSession),null);assert((await pg.query('SELECT revoked_at FROM portal.sessions WHERE token_hash=$1',[hash(boardSession)])).rows[0].revoked_at);});
-test.after(async()=>pg.close());
+test.after(()=>env.close());
