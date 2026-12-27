@@ -1,0 +1,7 @@
+import {ActionForm} from './forms.jsx';
+import {options,meetingKind} from '../domain/labels.mjs';
+import {localInput} from './kit.jsx';
+export const whenWhere=m=>[{name:'startsAt',label:'البداية (بتوقيت الرياض)',type:'datetime-local',value:m&&localInput(m.starts_at)},{name:'endsAt',label:'النهاية',type:'datetime-local',value:m&&localInput(m.ends_at)},{name:'location',label:'المكان',required:false,max:300,value:m?.location},{name:'onlineUrl',label:'رابط الاجتماع',type:'url',dir:'ltr',required:false,hint:'المكان أو الرابط مطلوب لإرسال الدعوات',value:m?.online_url}];
+export const MeetingForm=({meeting:m,agenda=[]})=><ActionForm action="meetings.save" hidden={m?{id:m.id,kind:m.kind,audience:m.audience}:{}} submit={m?'حفظ المسودة':'إنشاء مسودة'} success="حُفظت المسودة" next={m?undefined:'/admin/meetings/{id}'} reset={false} fields={[
+ ...(m?[]:[{name:'kind',label:'نوع الاجتماع',type:'select',options:options(meetingKind)},{name:'audience',label:'المدعوون',type:'select',options:[{value:'all',label:'جميع الأعضاء'},{value:'board',label:'مجلس الإدارة فقط'}],hint:'الجمعية العمومية لجميع الأعضاء، واجتماع المجلس لأعضائه فقط'}]),
+ {name:'title',label:'العنوان',max:200,value:m?.title},{name:'description',label:'وصف مختصر',type:'textarea',rows:3,required:false,max:5000,value:m?.description},...whenWhere(m),{name:'agenda',label:'جدول الأعمال',type:'textarea',rows:6,required:false,hint:'كل بند في سطر',value:agenda.map(a=>a.title).join('\n')}]}/>;

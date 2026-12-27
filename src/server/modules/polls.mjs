@@ -15,7 +15,7 @@ export const polls={
   if((i.kind==='minutes_approval')!==!!i.minuteVersionId)throw new AppError('invalid_input',400,{fields:{minuteVersionId:'حدد نسخة المحضر'}});
   if(new Date(i.closesAt)<=new Date(i.opensAt))throw new AppError('invalid_input',400,{fields:{closesAt:'يجب أن يكون بعد وقت البدء'}});
   const options=i.kind==='survey'?[...new Set(i.options.split('\n').map(x=>x.trim()).filter(Boolean))].map(label=>({label,kind:'custom'})):['yes','no',...(i.allowAbstain?['abstain']:[])].map(kind=>({kind,label:formal[kind]}));
-  if(options.length<2||options.length>20||options.some(o=>o.label.length>200))throw new AppError('invalid_input',400,{fields:{options:'من خيارين إلى ٢٠ خياراً، كل خيار في سطر'}});
+  if(options.length<2||options.length>20||options.some(o=>o.label.length>200))throw new AppError('invalid_input',400,{fields:{options:'من خيارين إلى 20 خياراً، كل خيار في سطر'}});
   let id=i.id;
   if(id){
    const p=await need(c,"SELECT kind,status,minute_version_id FROM polls WHERE id=$1",[id]);if(p.status!=='draft')throw new AppError('poll_not_draft');if(p.kind!==i.kind||p.minute_version_id!==i.minuteVersionId)throw new AppError('conflict');

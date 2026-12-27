@@ -541,7 +541,7 @@ DECLARE polls_closed int; reminders int=0; flows int; sess int; lim int; m recor
 BEGIN
  polls_closed=close_due_polls();
  FOR m IN SELECT id,title FROM meetings WHERE status='scheduled' AND reminded_at IS NULL AND starts_at>clock_timestamp() AND starts_at<=clock_timestamp()+interval '24 hours' FOR UPDATE SKIP LOCKED LOOP
-  PERFORM notify_many(ARRAY(SELECT member_id FROM meeting_invites WHERE meeting_id=m.id AND response<>'declined'),'تذكير باجتماع خلال ٢٤ ساعة: '||m.title,'meeting',m.id);
+  PERFORM notify_many(ARRAY(SELECT member_id FROM meeting_invites WHERE meeting_id=m.id AND response<>'declined'),'تذكير باجتماع خلال 24 ساعة: '||m.title,'meeting',m.id);
   UPDATE meetings SET reminded_at=clock_timestamp() WHERE id=m.id; reminders=reminders+1;
  END LOOP;
  DELETE FROM totp_enrollments WHERE expires_at<now(); DELETE FROM step_ups WHERE expires_at<now();

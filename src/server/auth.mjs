@@ -94,24 +94,24 @@ export function createAuth({db,provider,key,defer=fn=>fn(),log=()=>{},smsDailyLi
     if(!f||!['phone','email','totp'].includes(f.stage)||f.attempts>=5)return null;
     const tries=f.attempts+1;
     await c.query("UPDATE login_flows SET attempts=$2,stage=CASE WHEN $2>=5 THEN 'locked' ELSE stage END WHERE token_hash=$1",[f.token_hash,tries]);
-    if(tries>=5)log('auth.flow_locked',{member:m?.id??null,stage:f.stage});
+const failed=async()=>{if(tries>=5){log('auth.flow_locked',{member:m?.id??null,stage:f.stage});if(m)await audit(c,m.id,'login.locked');}return null;};
     if(!m||m.status!=='active'||m.auth_version!==f.auth_version)return null;
     if(f.stage==='phone'){
-     if(!f.phone_sid||!await safe(()=>provider.check('phone',f.phone_sid,code)))return null;
+     if(!f.phone_sid||!await safe(()=>provider.check('phone',f.phone_sid,code)))return failed();
      const sid=await safe(()=>provider.send('email',m.email));
      if(!sid){log('auth.delivery_failed',{channel:'email'});await c.query("UPDATE login_flows SET stage='locked' WHERE token_hash=$1",[f.token_hash]);return null;}
      await c.query("UPDATE login_flows SET stage='email',email_sid=$2,attempts=0 WHERE token_hash=$1",[f.token_hash,sid]);
      await audit(c,m.id,'login.phone_verified');return {stage:'email'};
     }
     if(f.stage==='email'){
-     if(!f.email_sid||!await safe(()=>provider.check('email',f.email_sid,code)))return null;
+     if(!f.email_sid||!await safe(()=>provider.check('email',f.email_sid,code)))return failed();
      await audit(c,m.id,'login.email_verified');
      if(m.totp_secret){await c.query("UPDATE login_flows SET stage='totp',attempts=0 WHERE token_hash=$1",[f.token_hash]);return {stage:'totp'};}
      return finish(c,f,m,false,device);
     }
     if(!m.totp_secret)return null;
     const step=validateTotp(decryptSecret(m.totp_secret,key,m.id),code,m.totp_last_step);
-    if(step===null)return null;
+    if(step===null)return failed();
     await c.query('UPDATE members SET totp_last_step=$2 WHERE id=$1',[m.id,step]);
     return finish(c,f,m,true,device);
    });

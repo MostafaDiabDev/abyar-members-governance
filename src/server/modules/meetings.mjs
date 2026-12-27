@@ -6,7 +6,7 @@ const dates=i=>{if(new Date(i.endsAt)<=new Date(i.startsAt))throw new AppError('
 export const meetings={
  'meetings.save':{role:'admin',input:shape({id:v.opt(v.id),title:v.text(3,200),kind:v.oneOf(['assembly','board','general']),audience:v.oneOf(['all','board']),description:v.opt(v.text(0,5000),''),...when,...place,agenda:v.opt(v.text(0,8000),'')}),async run(c,{member,input:i}){
   dates(i);if((i.kind==='board'&&i.audience!=='board')||(i.kind==='assembly'&&i.audience!=='all'))throw new AppError('audience_mismatch',400);
-  const agenda=i.agenda.split('\n').map(x=>x.trim()).filter(Boolean);if(agenda.length>50||agenda.some(x=>x.length>300))throw new AppError('invalid_input',400,{fields:{agenda:'٥٠ بنداً كحد أقصى، ٣٠٠ حرف لكل بند'}});
+  const agenda=i.agenda.split('\n').map(x=>x.trim()).filter(Boolean);if(agenda.length>50||agenda.some(x=>x.length>300))throw new AppError('invalid_input',400,{fields:{agenda:'50 بنداً كحد أقصى، 300 حرف لكل بند'}});
   let id=i.id;
   if(id){const m=await need(c,'SELECT status,kind,audience FROM meetings WHERE id=$1',[id]);if(m.status!=='draft')throw new AppError('meeting_not_draft');if(m.kind!==i.kind||m.audience!==i.audience)throw new AppError('conflict');
    await change(c,'UPDATE meetings SET title=$2,description=$3,starts_at=$4,ends_at=$5,location=$6,online_url=$7 WHERE id=$1 RETURNING id',[id,i.title,i.description,i.startsAt,i.endsAt,i.location,i.onlineUrl]);

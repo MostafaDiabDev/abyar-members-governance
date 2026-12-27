@@ -1,9 +1,21 @@
 import Link from 'next/link';
 import {portalSession} from '../../src/server/portal.mjs';
-import Logout from '../../src/ui/navigation.jsx';
+import Logout,{Sidebar} from '../../src/ui/navigation.jsx';
+import {Interactions} from '../../src/ui/forms.jsx';
 export const dynamic='force-dynamic';
-const sections=[['dashboard','الرئيسية'],['polls','التصويت والاستطلاعات'],['meetings','الاجتماعات'],['minutes','المحاضر والقرارات'],['portfolio','مساهماتي'],['documents','المستندات'],['news','الأخبار'],['notifications','الإشعارات'],['profile','ملفي الشخصي'],['security','أمان الحساب']];
 export default async function Layout({children}){
- const {member}=await portalSession();
- return <div className="shell"><aside><Link className="brand" href="/dashboard">أبيار<span>منصة الأعضاء</span></Link><nav aria-label="القائمة الرئيسية">{sections.map(([path,label])=><Link key={path} href={'/'+path}>{label}</Link>)}{member.isAdmin&&<Link href="/admin">لوحة الإدارة</Link>}</nav><Logout/></aside><main className="workspace"><header><span>منصة الأعضاء والحوكمة</span><span>{member.isAdmin?'المدير العام · عضو مجلس':member.isBoard?'عضو مجلس الإدارة':'عضو'}</span></header>{children}</main></div>
+ const {member,auth,token,cfg}=await portalSession();
+ const n=await auth.withMember(token,async c=>(await c.query(`SELECT (SELECT count(*)::int FROM notifications WHERE member_id=$1 AND read_at IS NULL) AS unread,
+  (SELECT count(*)::int FROM identity_requests WHERE status='pending' AND expires_at>now() AND subject_id<>$1 AND requested_by<>$1 AND $2) AS approvals,
+  (SELECT count(*)::int FROM support_requests WHERE status<>'resolved' AND $3) AS support`,[member.id,member.isBoard,member.isAdmin])).rows[0])||{};
+ const groups=[
+  {items:[['/dashboard','الرئيسية']]},
+  {title:'الحوكمة',items:[['/polls','التصويت والاستطلاعات'],['/meetings','الاجتماعات'],['/minutes','المحاضر والقرارات'],...(member.isBoard?[['/approvals','طلبات الهوية',n.approvals]]:[])]},
+  {title:'عضويتي',items:[['/portfolio','مساهماتي'],['/documents','المستندات'],['/news','الأخبار'],['/support','الدعم']]},
+  ...(member.isAdmin?[{title:'الإدارة',items:[['/admin','نظرة عامة'],['/admin/members','الأعضاء'],['/admin/shares','سجل المساهمات'],['/admin/polls','إدارة التصويت'],['/admin/meetings','إدارة الاجتماعات'],['/admin/minutes','المحاضر والقرارات'],['/admin/documents','إدارة المستندات'],['/admin/news','إدارة الأخبار'],['/admin/support','طلبات الدعم',n.support],['/admin/imports','الاستيراد والتصدير'],['/admin/audit','سجل التدقيق'],['/admin/settings','الإعدادات والسياسات']]}]:[])
+ ];
+ return <><a className="skip" href="#main">تجاوز إلى المحتوى</a><div className="shell"><Sidebar groups={groups} home="/dashboard"/><div>
+  {cfg.staging&&<div className="staging">بيئة اختبار · بيانات افتراضية وليست سجلات رسمية</div>}
+  <header className="topbar"><span className="who"><strong>{member.name}</strong> · {member.isAdmin?'المدير العام، عضو مجلس الإدارة':member.isBoard?'عضو مجلس الإدارة':'عضو'}</span><nav aria-label="الحساب"><Link href="/notifications">الإشعارات{n.unread>0&&<> <span className="count">{n.unread}</span></>}</Link><Link href="/profile">ملفي</Link><Link href="/security">الأمان</Link><Logout/></nav></header>
+  <main className="content" id="main"><Interactions>{children}</Interactions></main></div></div></>;
 }
