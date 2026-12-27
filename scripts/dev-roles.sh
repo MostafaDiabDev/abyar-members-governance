@@ -1,0 +1,7 @@
+#!/bin/sh
+# Creates the two restricted logins for a LOCAL development database.
+set -eu
+psql -v ON_ERROR_STOP=1 -v app="$DEV_APP_PASSWORD" -v worker="$DEV_WORKER_PASSWORD" -U "$POSTGRES_USER" -d "$POSTGRES_DB" <<'SQL'
+CREATE ROLE abyar_app LOGIN PASSWORD :'app' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+CREATE ROLE abyar_worker LOGIN PASSWORD :'worker' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+SQL

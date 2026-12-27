@@ -1,0 +1,11 @@
+# Local development services only. Not a production topology. Data is disposable; ports bind to localhost.
+services:
+  db:
+    image: postgres:16-bookworm
+    environment: {POSTGRES_USER: abyar_owner, POSTGRES_DB: abyar_dev, POSTGRES_PASSWORD: "${DEV_OWNER_PASSWORD:?set DEV_OWNER_PASSWORD}", DEV_APP_PASSWORD: "${DEV_APP_PASSWORD:?set DEV_APP_PASSWORD}", DEV_WORKER_PASSWORD: "${DEV_WORKER_PASSWORD:?set DEV_WORKER_PASSWORD}"}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db:/var/lib/postgresql/data","./scripts/dev-roles.sh:/docker-entrypoint-initdb.d/roles.sh:ro"]
+  clamav:
+    image: clamav/clamav:stable
+    ports: ["127.0.0.1:3310:3310"]
+volumes: {db: {}}

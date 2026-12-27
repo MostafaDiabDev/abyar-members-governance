@@ -116,5 +116,8 @@ test('per-address and daily delivery budgets stop OTP abuse without revealing it
  await pg.query('DELETE FROM portal.auth_limits');for(let i=0;i<10;i++)assert((await auth.begin('+96655000'+String(1000+i),{ip:'203.0.113.9'})).ok);assert.equal((await auth.begin('+966550002000',{ip:'203.0.113.9'})).ok,false);
  await pg.query('DELETE FROM portal.auth_limits');const {createAuth}=await import('../src/server/auth.mjs');const capped=createAuth({db:w.db,provider:w.provider,key:w.key,smsDailyLimit:1});await capped.begin(other.phone);const n=w.provider.sent.length;assert((await capped.begin(board.phone)).ok);assert.equal(w.provider.sent.length,n);
 });
+test('exhausted attempts raise an auditable security alert',async()=>{
+ await pg.query('DELETE FROM portal.auth_limits');const a=await auth.begin(other.phone);for(let i=0;i<5;i++)await auth.check(a.token,'000000');assert.equal((await pg.query("SELECT 1 FROM portal.audit_events WHERE action='login.locked' AND actor_id=$1",[other.id])).rows.length,1);assert(w.events.some(e=>e[0]==='auth.flow_locked'));
+});
 test('security log carries no contact details or codes',()=>{const t=JSON.stringify(w.events);assert(!/\+966|@example|111111|222222/.test(t));});
 test.after(()=>w.close());
