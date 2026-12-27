@@ -10,10 +10,60 @@ Browser → same-origin Next.js server → transaction → private PostgreSQL sc
 - polls → immutable voting_rules, optional minute_version; poll_options and eligible_voters composite PK; votes composite PK and FK to both; results snapshot; resolutions link result.
 - meetings → agenda_items, meeting_invites, attendance; minutes → minute_versions → document_versions.
 - share_entries append-only; dividends and valuations; documents → version hashes/private key; news, notifications, delivery_jobs; audit_events, imports, support_requests, settings.
-- RLS reads scope, ownership and roles for sensitive domain tables; votes insert only for actor and eligible snapshot. The auth lookup tables are private server-only, not exposed. Actor is set transaction-locally after current session verification. App role has narrowly scoped privileges; db/grants.sql deliberately withholds all admin business mutation.
-- vote guard checks active status, audience, current time and locks poll row; definer narrowly scoped to private trigger. Published poll/options/electorate immutable, votes/results/rules/share history/audit append-only. Owner/DBA can still alter schema, not tamper-proof. Add migration to audit/guard official publication/closure and formal options before enabling admin writes.
-- API currently /api/auth/:action, /api/votes; all mutation requests same-origin JSON with Origin validation, HttpOnly cookies, no user-supplied member identity. Future modules follow auth.withMember transactional boundary.
+- RLS reads scope, ownership and roles for sensitive domain tables; votes insert only for actor and eligible snapshot. The auth lookup tables are private server-only, not exposed. Actor is set transaction-locally after current session verification. App role has narrowly scoped privileges; since 0.2.0 db/grants.sql grants drafts and append-only writes, official transitions only through functions.
+- vote guard checks active status, audience, current time and locks poll row; definer narrowly scoped to private trigger. Published poll/options/electorate immutable, votes/results/rules/share history/audit append-only. Owner/DBA can still alter schema, not tamper-proof. 
+- All mutation requests same-origin JSON with Origin validation, HttpOnly cookies, no user-supplied member identity.
 - App Router dynamic protected layout plus server checks on child and API, no cache with personal data. Auth services use dependency injection. Test PGlite runs migrations and restricted role; real server concurrency still required.
 
-## Module delivery order
-Auth & DB foundation → member CRUD/import/recovery/roles → poll draft/publish/close/report → meetings/attendance/minute approval → portfolio management → library/news/notifications/outbox → UAT/security/production. UI and backend slice can proceed independently only when contracts remain aligned.
+## Request path (0.2.0)
+```mermaid
+flowchart LR
+ B[Browser] -->|page| P[proxy.js: CSP nonce] --> L["portal.mjs load(role)"]
+ B -->|"POST /api/actions/:name"| H[http.mjs: origin, size, errors] --> R[actions.mjs registry: role + step-up] --> V[validate.mjs]
+ L --> T[auth.withMember transaction]
+ V --> T
+ T --> D[(portal schema: RLS + guards)]
+ T -->|official transitions| F[SECURITY DEFINER functions]
+ F --> D
+ W[worker: abyar_worker] -->|EXECUTE only| F
+```
+- Every mutation is one entry in `src/server/modules/*.mjs` with `role`, `fresh`, `input`, `run`. There is no other place to authorize. Adding an action automatically subjects it to the "every action denies members" test.
+- Three layers must agree for an official act: registry (role, step-up), RLS/column grants (what the login may write), database functions (state machine, actor re-check). The web login has **no** grant for poll status, electorate, results, phone, email or the administrator flag.
+- `src/domain/messages.mjs` maps stable error codes to Arabic; database rules raise the same codes.
+- Time-based closing needs no worker: pages call `close_due_polls()`; the worker covers idle periods.
+- Files: sniff → scan → AES-256-GCM encrypt → store → database row. Download: RLS → audit → decrypt → SHA-256 check.
+- Money is `numeric(18,2)` in SQL and a string in JavaScript; it is never converted to a float.
+- UI: tokens in `app/globals.css`, server components in `src/ui/kit.jsx`, interactive ones in `src/ui/forms.jsx`. Style attributes are avoided because the CSP forbids inline styles.
+
+## Core relations
+```mermaid
+erDiagram
+ members ||--o{ sessions : has
+ members ||--o{ identity_requests : subject
+ members ||--o{ share_entries : owns
+ share_entries |o--o| share_entries : corrects
+ voting_rules |o--o{ polls : governs
+ polls ||--o{ poll_options : offers
+ polls ||--o{ eligible_voters : freezes
+ members ||--o{ eligible_voters : listed
+ eligible_voters ||--o| votes : casts
+ poll_options ||--o{ votes : chosen
+ polls ||--o| results : closes
+ results ||--o| result_certifications : certified
+ results ||--o| resolutions : supports
+ resolutions ||--o{ action_items : follow_up
+ meetings ||--o{ action_items : follow_up
+ meetings ||--o{ agenda_items : has
+ meetings ||--o{ meeting_invites : invites
+ meeting_invites ||--o| attendance : recorded
+ meetings ||--o{ meeting_changes : history
+ meetings ||--o| minutes : has
+ minutes ||--o{ minute_versions : versions
+ minute_versions ||--|| document_versions : exact_file
+ minute_versions |o--o{ polls : approval
+ documents ||--o{ document_versions : versions
+ polls ||--o{ poll_documents : attaches
+ document_versions ||--o{ poll_documents : attached
+ notifications ||--o{ delivery_jobs : outbox
+ support_requests ||--o{ support_messages : thread
+```

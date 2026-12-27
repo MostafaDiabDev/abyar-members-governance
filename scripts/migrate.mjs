@@ -15,4 +15,8 @@ try{
   await db.query('BEGIN');try{await db.query(sql);await db.query('INSERT INTO public.abyar_migrations(name,checksum) VALUES($1,$2)',[name,checksum]);await db.query('COMMIT');console.log('Applied '+name);}
   catch(e){await db.query('ROLLBACK');throw e;}
  }
+ // Grants are idempotent and must follow every migration, otherwise new objects are unreachable (or over-privileged).
+ if((await db.query("SELECT 1 FROM pg_roles WHERE rolname='abyar_app'")).rows.length){
+  await db.query('BEGIN');try{await db.query(await readFile(new URL('../db/grants.sql',import.meta.url),'utf8'));await db.query('COMMIT');console.log('Applied grants');}catch(e){await db.query('ROLLBACK');throw e;}
+ }else console.warn('Role abyar_app does not exist: create it, then run db:migrate again to apply grants.');
 }catch(e){console.error('Migration failed:',e.code||e.message);process.exitCode=1;}finally{await db.end();}

@@ -1,0 +1,30 @@
+// Display vocabulary: value -> [label, tone]
+export const audience={all:'جميع الأعضاء',board:'مجلس الإدارة',private:'خاص بعضو'};
+export const pollKind={survey:'استطلاع رأي',decision:'قرار رسمي',minutes_approval:'اعتماد محضر'};
+export const pollStatus={draft:['مسودة','neutral'],scheduled:['مجدول','info'],open:['مفتوح','good'],closing:['قيد الإغلاق','warn'],closed:['مغلق','neutral'],cancelled:['ملغى','bad']};
+export const pollPhase=p=>p.status!=='published'?p.status:new Date(p.opens_at)>new Date()?'scheduled':new Date(p.closes_at)>new Date()?'open':'closing';
+export const outcome={approved:['تمت الموافقة','good'],not_approved:['لم تتم الموافقة','bad'],no_quorum:['لم يكتمل النصاب','warn']};
+export const meetingKind={assembly:'جمعية عمومية',board:'مجلس إدارة',general:'اجتماع عام'};
+export const meetingStatus={draft:['مسودة','neutral'],scheduled:['مجدول','info'],held:['منعقد','good'],cancelled:['ملغى','bad']};
+export const rsvp={pending:['بانتظار الرد','warn'],accepted:['سيحضر','good'],declined:['معتذر','neutral']};
+export const minuteState={draft:['مسودة','neutral'],voting:['قيد الاعتماد','info'],awaiting_certification:['بانتظار المصادقة','warn'],approved:['معتمد','good'],not_approved:['لم يُعتمد','bad'],no_quorum:['لم يكتمل النصاب','warn']};
+export const resolutionStatus={pending:['لم يبدأ التنفيذ','neutral'],in_progress:['قيد التنفيذ','info'],completed:['مكتمل','good'],archived:['مؤرشف','neutral']};
+export const taskStatus={open:['مفتوحة','warn'],in_progress:['قيد التنفيذ','info'],done:['منجزة','good'],cancelled:['ملغاة','neutral']};
+export const memberStatus={active:['نشط','good'],disabled:['موقوف','bad']};
+export const entryKind={contribution:'مساهمة',adjustment:'تسوية',correction:'قيد تصحيحي'};
+export const docCategory={governance:'حوكمة',policy:'سياسات',report:'تقارير',minutes:'محاضر',certificate:'شهادات',statement:'كشوف',other:'أخرى'};
+export const docStatus={draft:['مسودة','neutral'],published:['منشور','good'],archived:['مؤرشف','neutral']};
+export const scanStatus={pending:['بانتظار الفحص','warn'],clean:['سليم','good'],infected:['مرفوض','bad']};
+export const supportKind={general:'استفسار عام',data:'تصحيح بيانات',technical:'مشكلة تقنية',complaint:'شكوى'};
+export const supportStatus={pending:['جديد','warn'],in_progress:['قيد المعالجة','info'],resolved:['مغلق','neutral']};
+export const identityKind={contact_change:'تغيير وسيلة تواصل',totp_reset:'إعادة ضبط تطبيق المصادقة',admin_transfer:'نقل صلاحية الإدارة'};
+export const identityStatus={verifying:['بانتظار التحقق','warn'],pending:['بانتظار الاعتماد','warn'],applied:['منفذ','good'],rejected:['مرفوض','bad'],cancelled:['ملغى','neutral'],expired:['منتهي','neutral']};
+export const importStatus={preview:['معاينة','info'],committed:['معتمد','good'],failed:['ملغى','neutral']};
+export const options=map=>Object.entries(map).map(([value,l])=>({value,label:Array.isArray(l)?l[0]:l}));
+export const sourceHref=(type,id)=>({poll:'/polls/'+id,meeting:'/meetings/'+id,resolution:'/minutes',document:'/documents',news:'/news',support:'/support/'+id,ledger:'/portfolio',action:'/dashboard',identity:'/profile',member:'/profile'})[type]??'/notifications';
+const actionNames={login:'دخول',totp:'تطبيق المصادقة',stepup:'تأكيد الهوية',member:'عضو',identity:'طلب هوية',poll:'تصويت',vote:'صوت',rule:'قاعدة تصويت',resolution:'قرار',meeting:'اجتماع',document:'مستند',news:'خبر',support:'دعم',ledger:'سجل المساهمات',import:'استيراد',export:'تصدير',setting:'إعداد',session:'جلسة',action:'مهمة',admin:'إدارة'};
+export const auditArea=a=>actionNames[a.split('.')[0]]??a.split('.')[0];
+const verbs={locked:'قفل بعد محاولات خاطئة',viewed:'اطلاع على السجل',completed:'اكتمل',phone_verified:'تحقق الجوال',email_verified:'تحقق البريد',enrolled:'تفعيل',created:'إنشاء',updated:'تعديل',activated:'تفعيل',suspended:'إيقاف',board_granted:'إضافة إلى المجلس',board_revoked:'إزالة من المجلس',sessions_revoked:'إنهاء الجلسات',requested:'طلب',channel_verified:'تحقق من القناة',applied:'تنفيذ',rejected:'رفض',cancelled:'إلغاء',draft_created:'إنشاء مسودة',draft_updated:'تعديل مسودة',published:'نشر',closed:'إغلاق واحتساب',certified:'مصادقة',cast:'تسجيل',registered:'تسجيل',status:'تغيير الحالة',scheduled:'جدولة وإرسال الدعوات',rescheduled:'تغيير الموعد',responded:'رد على الدعوة',attendance:'تسجيل الحضور',held:'إغلاق وحفظ الحضور',document_attached:'إرفاق مستند',uploaded:'رفع',downloaded:'تنزيل',scanned:'فحص',archived:'أرشفة',saved:'حفظ مسودة',opened:'فتح طلب',previewed:'معاينة',committed:'اعتماد',changed:'تغيير',revoked:'إنهاء',others_revoked:'إنهاء الجلسات الأخرى',contribution:'مساهمة',adjustment:'تسوية',correction:'تصحيح',bootstrapped:'تهيئة'};
+export const auditVerb=a=>verbs[a.split('.')[1]]??a.split('.')[1];
+// Arabic count agreement: 1, 2, 3-10, 11+
+export const count=(n,one,two,few,many)=>n===1?one:n===2?two:`${n} ${n%100>=3&&n%100<=10?few:many}`;

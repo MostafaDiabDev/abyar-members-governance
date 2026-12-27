@@ -1,0 +1,21 @@
+// Stable error codes -> Arabic text. The same codes are raised by database rules and services.
+export const messages={
+ unauthenticated:'انتهت الجلسة. سجّل الدخول مجدداً.',forbidden:'لا تملك صلاحية تنفيذ هذا الإجراء.',not_found:'العنصر غير موجود أو غير متاح لحسابك.',
+ reauth_required:'يلزم تأكيد هويتك قبل تنفيذ هذا الإجراء.',invalid_input:'راجع الحقول المحددة.',conflict:'تعذر تنفيذ العملية لتعارضها مع الحالة الحالية. حدّث الصفحة وحاول مجدداً.',
+ unavailable:'الخدمة غير متاحة حالياً. حاول لاحقاً.',too_large:'حجم الطلب أكبر من المسموح.',
+ duplicate_phone:'رقم الجوال مسجل لعضو آخر.',duplicate_email:'البريد الإلكتروني مسجل لعضو آخر.',duplicate_member_no:'رقم العضوية مستخدم.',
+ last_admin:'لا يمكن إيقاف حساب المدير العام. انقل صلاحية الإدارة أولاً.',member_records_are_permanent:'سجلات الأعضاء لا تُحذف.',self_change:'لا يمكنك تنفيذ هذا الإجراء على حسابك.',admin_board:'المدير العام عضو في المجلس بحكم الصلاحية.',
+ request_already_open:'يوجد طلب مفتوح من النوع نفسه لهذا العضو.',request_not_open:'الطلب مغلق أو منتهي الصلاحية.',second_person_required:'يجب أن يعتمد الطلب عضو مجلس آخر غير مقدمه وغير صاحب الحساب.',
+ channel_not_verified:'لم يتم التحقق من وسيلة الاتصال الجديدة بعد.',recovery_policy_not_approved:'لا يمكن التنفيذ قبل تسجيل اعتماد سياسة استعادة الحسابات في الإعدادات.',not_enrolled:'العضو لم يفعّل تطبيق المصادقة.',invalid_transfer:'تُنقل صلاحية الإدارة إلى عضو مجلس نشط فقط.',
+ verification_failed:'رمز غير صحيح أو منتهٍ.',delivery_failed:'تعذر إرسال رمز التحقق. حاول لاحقاً.',same_contact:'هذه القيمة هي المسجلة حالياً.',
+ poll_not_draft:'لم يعد هذا التصويت مسودة.',poll_dates_passed:'موعد الإغلاق مضى. عدّل التواريخ.',invalid_options:'خيارات غير صالحة: الاستطلاع يحتاج خيارين على الأقل، والتصويت الرسمي يحتاج «موافق» و«غير موافق».',
+ rule_not_approved:'اختر قاعدة تصويت معتمدة.',audience_mismatch:'الفئة المستهدفة لا تطابق نوع الاجتماع أو المستند.',document_not_ready:'أحد المستندات غير منشور أو لم يجتز الفحص أو خارج نطاق الفئة المستهدفة.',
+ minutes_already_submitted:'هذه النسخة من المحضر عُرضت للاعتماد مسبقاً. أنشئ نسخة جديدة.',minutes_exist:'يوجد محضر لهذا الاجتماع. أضف نسخة جديدة.',empty_electorate:'لا يوجد أعضاء مؤهلون.',poll_not_cancellable:'لا يمكن إلغاء تصويت انتهى موعده أو أُغلق.',reason_required:'اذكر سبباً واضحاً (5 أحرف على الأقل).',
+ already_certified:'النتيجة مصادق عليها مسبقاً.',result_not_certified_approved:'يُسجل القرار فقط بعد المصادقة على نتيجة تصويت رسمي بالموافقة.',resolution_exists:'سُجل قرار لهذا التصويت.',resolution_immutable:'لا يمكن تعديل القرار.',duplicate_reference:'الرقم المرجعي مستخدم.',
+ meeting_not_draft:'الاجتماع ليس مسودة.',meeting_dates_passed:'يجب أن يكون الموعد في المستقبل.',meeting_place_required:'حدد مكان الاجتماع أو رابطه.',meeting_not_changeable:'لا يمكن تعديل موعد اجتماع بدأ أو انتهى.',meeting_final:'الاجتماع مغلق ولا يقبل التعديل.',meeting_not_started:'لم يبدأ الاجتماع بعد.',meeting_started:'بدأ الاجتماع ولم يعد الرد متاحاً.',meeting_not_held:'أغلق الاجتماع وسجل الحضور أولاً.',attendance_incomplete:'سجل حضور أو غياب كل المدعوين أولاً.',
+ invalid_dates:'يجب أن يكون وقت الانتهاء بعد وقت البدء.',negative_balance:'العملية تجعل الرصيد سالباً.',invalid_correction:'القيد التصحيحي لا يطابق القيد الأصلي.',already_corrected:'تم تصحيح هذا القيد مسبقاً.',future_entry:'لا يمكن تسجيل قيد بتاريخ مستقبلي.',empty_entry:'أدخل عدد أسهم أو مبلغاً.',negative_contribution:'المساهمة لا تقبل قيمة سالبة. استخدم التسوية.',
+ document_immutable:'لا يمكن تعديل المستند. أضف نسخة جديدة.',document_version_immutable:'لا يمكن تعديل نسخة المستند.',storage_unconfigured:'رفع الملفات غير مهيأ في هذه البيئة.',scanner_unavailable:'فحص الملفات غير متاح حالياً. لم يُنشر الملف.',infected:'رُفض الملف لأنه لم يجتز فحص البرمجيات الضارة.',file_type:'نوع الملف غير مدعوم. المسموح: PDF وDOCX وXLSX وPNG وJPG.',file_missing:'تعذر قراءة الملف.',
+ document_in_use:'المستند مرفق بتصويت أو اجتماع أو محضر ولا يمكن أرشفته.',
+ import_invalid:'لا يمكن اعتماد ملف يحتوي أخطاء.',import_expired:'انتهت صلاحية المعاينة. ارفع الملف مجدداً.',import_format:'تعذر قراءة الملف. استخدم القالب بصيغة CSV أو XLSX.',
+ news_immutable:'لا يمكن تعديل خبر منشور. أرشفه وانشر بديلاً.',approval_reference_required:'أدخل مرجع اعتماد السياسة.',unknown_setting:'إعداد غير معروف.'
+};

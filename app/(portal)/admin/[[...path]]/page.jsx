@@ -1,5 +1,0 @@
-import Link from 'next/link';
-import {notFound} from 'next/navigation';
-import {portalSession} from '../../../../src/server/portal.mjs';
-const sections={members:'الأعضاء',polls:'إدارة الاستطلاعات',meetings:'إدارة الاجتماعات',minutes:'المحاضر والقرارات',shares:'المساهمات',documents:'المستندات',news:'الأخبار',imports:'الاستيراد والتصدير',audit:'سجل التدقيق',security:'الأمان',settings:'الإعدادات'};
-export default async function Page({params}){const {member}=await portalSession();if(!member.isAdmin)notFound();const {path}=await params;if(path?.length>1||(path?.length===1&&!sections[path[0]]))notFound();if(path?.length)return <><h1>{sections[path[0]]}</h1><section className="panel"><p>وحدة قيد التطوير. مسار محمي للمدير العام فقط.</p></section></>;return <><h1>لوحة الإدارة</h1><p>هيكل إدارة المنصة. وظائف الإدارة قيد التطوير.</p><div className="tiles">{Object.entries(sections).map(([key,label])=><article key={key}><h2>{label}</h2><Link href={'/admin/'+key}>فتح الوحدة</Link></article>)}</div></>}

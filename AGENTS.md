@@ -13,3 +13,10 @@ Read README, docs/PRODUCT, docs/DECISIONS, docs/ROADMAP, docs/SECURITY and docs/
 
 ## Delivery workflow
 New feature branch + small commits; update requirement IDs in docs/ROADMAP and tests. Check existing status; don't repeat built work. Each handoff must list implemented/partial/not started, commands and exact results, migrations, decisions, risks, known defects, next task. Do not describe untested files as verified. Mark new assumptions explicitly in docs/DECISIONS. Keep README truthful.
+
+## Working notes (0.2.0)
+- Add a mutation only as an entry in `src/server/modules/*.mjs` (role, fresh, input, run). Load page data only through `load(role, fn)`. Update docs/AUTHORIZATION.md.
+- New table: enable RLS, add policies, add the narrowest grant in `db/grants.sql`, pin `search_path = portal,pg_catalog,pg_temp` in every function, revoke EXECUTE from PUBLIC.
+- Lock members with `FOR NO KEY UPDATE`, never `FOR UPDATE`: foreign keys from votes and notifications would deadlock.
+- Before handing off: `npm test`, `npm run test:pg`, `npm run build`, `npm run test:e2e`, `npm run test:backup`.
+- No inline `style` attributes (CSP). User-facing text is Arabic; error codes live in `src/domain/messages.mjs`.

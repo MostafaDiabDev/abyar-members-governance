@@ -1,14 +1,24 @@
-# API contract (implemented)
-All requests same-origin; mutations require Origin equal APP_ORIGIN and application/json. Cookie only, never bearer from client. Generic failures; no contact enumeration in response. Return no-store. All paths require configured runtime (even status).
-| Route | Input | Success |
+# API contract
+Same-origin only. Mutations require `Origin` equal to `APP_ORIGIN` and an HttpOnly session cookie; there are no bearer tokens. Responses are `private, no-store`. No route accepts the acting member's identity from the client.
+
+| Route | Input | Result |
 |---|---|---|
-| GET /api/auth/status | flow/session cookie | {stage: start/phone/email/totp/complete} |
-| POST /api/auth/start | phone | {stage:phone}, flow cookie |
-| POST /api/auth/check | code (6-digit string) | {stage:email/totp/complete}, full session only on complete |
-| POST /api/auth/restart | {} | {stage:start}, clear/invalidate flow |
-| POST /api/auth/logout | {} | {stage:start}, revoke full session and flow |
-| POST /api/auth/enroll | fresh full session, {} | {secret,qr} (only pending enrollment) |
-| POST /api/auth/confirm-enrollment | code | {stage:start}, activate TOTP, revoke sessions |
-| POST /api/votes | pollId, optionId | {ok:true} once, unauthenticated/ineligible/closed/duplicate denied |
-Auth invalid/expired responses 400, forbidden origin 403, large payload 413, unavailable provider/config 503; vote generic conflict 409. Never show provider error body. User can recover ambiguous vote request by reading own choice; duplicate vote is not accepted.
-Future routes (not implemented): admin members/imports/role/contact review, poll publication/close/results, meetings/RSVP/attendance, minutes versions/approvals, share ledger, private documents, announcements and notifications. Define inputs, permission, transaction, audit, and errors before implementation; never create placeholder mutation routes returning fake success.
+| GET /api/auth/status | cookies | `{stage: start/phone/email/totp/complete}` |
+| POST /api/auth/start | phone | `{stage:phone}` for known and unknown numbers alike |
+| POST /api/auth/check | code | next stage; session cookie only on `complete` |
+| POST /api/auth/restart, logout | {} | `{stage:start}` |
+| POST /api/auth/enroll, confirm-enrollment | {}, code | QR and key; activation ends all sessions |
+| POST /api/auth/stepup, stepup-check | {}, code | `{stage: totp/phone/email/done}`; never creates a session |
+| POST /api/votes | pollId, optionId | `{ok:true}` once, otherwise 409 |
+| POST /api/actions/:name | JSON, see AUTHORIZATION.md | `{ok:true, ...}` |
+| POST /api/files | multipart: `file`, `purpose` = document/version/minutes, or `purpose=rescan` + `id` | `{id, versionId, version, scan}` (15 MB) |
+| GET /api/files/:versionId | — | Decrypted attachment, if RLS allows and scan is clean |
+| POST /api/imports/:kind | raw CSV/XLSX, `X-File-Name` | Preview with per-row errors; commit with `imports.commit` |
+| GET /api/imports/:kind | — | Empty column template |
+| POST /api/exports/:kind | `{id?}`; members, shares, audit, ballots, attendance | CSV |
+| GET /api/health, ?ready=1 | — | Liveness; readiness checks the database |
+
+Input shapes are the `input:` entry of each action. Date-times are Riyadh wall-clock `YYYY-MM-DDTHH:mm`; money is a decimal string.
+
+## Errors
+`{error: Arabic text, code, fields?}`. 400 validation, 401 no session, 403 role or origin, 404 absent **or not visible**, 409 state conflict, 413 size, 415 file type, 422 infected, 428 step-up needed (prove identity, then repeat the same request), 503 dependency unavailable. If a response is lost, reload before repeating: official transitions are not repeatable and duplicates are refused.

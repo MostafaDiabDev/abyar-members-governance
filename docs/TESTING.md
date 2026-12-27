@@ -1,28 +1,30 @@
-# QA & acceptance
-Run npm ci; npm test; npm run build. Tests use fresh embedded PostgreSQL/PGlite schema and restricted runtime role, synthetic data, fake OTP delivery injected into service only. This tests SQL behavior but is not real distributed Postgres or provider E2E. No OTP sent to real recipients. Do not claim load, browser, production or penetration checks until executed.
-
-| Case | Requirement | Expected |
+# Testing
+| Command | What it runs | Needs |
 |---|---|---|
-| T01 | FR-A01 | Unregistered/inactive phone cannot enter, generic response; no delivery |
-| T02 | FR-A03 | Correct phone code alone produces no session |
-| T03 | FR-A03 | Registered email check on same flow; wrong/replayed code rejected |
-| T04 | FR-A04 | Expired flow and 5 attempts lock; counter persists |
-| T05 | FR-A05/07 | Disabled member / changed auth_version rejects existing session |
-| T06 | FR-A06 | Contact change requests verified and revoked (pending) |
-| T07 | FR-V scope | Member cannot read board poll via list/detail/direct API |
-| T08 | FR-V | Board member and manager each one vote |
-| T09 | FR-V | Option from different poll rejected; concurrent duplicate rejected |
-| T10 | FR-V | Ineligible or closed/future poll rejected |
-| T11 | FR-V | Published fields/options/snapshot and ballot immutable |
-| T12 | FR-V | Correct strict majority and quorum with explicitly provided rule; no defaults |
-| T13 | FR-V | Tie/not quorate cannot approve; abstention policy explicit |
-| T14 | FR-V | Member reads own ballot only; manager named access |
-| T15 | FR-S | Personal shares only, admin access; negative balance rejected on future admin write |
-| T16 | FR-M | Meeting scoped invitation; RSVP independent of attendance (pending) |
-| T17 | FR-G | Exact immutable minute version approval (pending) |
-| T18 | FR-C | Private file access incl signed links & malicious file (pending) |
-| T19 | FR-OPS | Audit, recovery and exports no secrets; notification failure no loss (pending) |
-| T20 | TOTP | Fresh enrollment, code proof, session revocation, required on login, replay reject |
-| T21 | SEC | CSRF, direct API, session expiry, idle, rate limit, provider failure, recovery: full browser/real provider pending |
+| `npm test` | Unit and integration on embedded PGlite; 3 race tests skip | Node 24 |
+| `npm run test:pg` | Same suite plus races on a throw-away real PostgreSQL cluster; migrations run through `scripts/migrate.mjs` as a non-superuser owner; web login is `abyar_app` | PostgreSQL server binaries (`PG_BIN` if not in `/usr/lib/postgresql`) |
+| `npm run build && npm run test:e2e` | Chromium against the optimized build in staging mode. `test:e2e:flows` and `test:e2e:pages` run the halves separately | + Chromium (`npx playwright install chromium`, or `PW_CHROMIUM=/path`) |
+| `npm run test:backup` | Encrypted backup, tamper refusal, restore, content comparison | PostgreSQL binaries, openssl |
+| `npm run test:load` | 50 users for 20 s on the optimized build, then a burst of 50 votes | As e2e, without a browser |
+| `npm run preview:synthetic` | Interactive preview with synthetic data on port 3100 | As e2e |
 
-Acceptance: complete all MVP criteria, independent auth/security review, approved governance rules, mobile/desktop accessibility, real PG and live-provider sandbox tests. PRD suggested performance goals not SLA: 50 simultaneous synthetic users, p95 reads ≤800 ms excluding provider, mobile LCP ≤2.5s, availability target 99.5%, RPO≤24h/RTO≤8h pending infrastructure and governance review. Measure rather than claim. Test time zone/RTL, keyboard focus, labels, errors and no clipping. Confirm backup restoration and no unauthorized data before launch.
+`E2E_SHOTS=dir` saves screenshots of every page at three widths.
+
+**What is stubbed.** OTP delivery: unit tests inject a provider; browser tests preload `tests/e2e/network-stub.mjs`, which intercepts the Twilio host inside the test process. The application has no such switch. The virus scanner is a protocol-level stand-in for ClamAV.
+
+## Coverage of required negative scenarios
+| Scenario | Where |
+|---|---|
+| Member reads or votes in a board poll; attachment leak | governance, e2e |
+| Member reads another member's ledger, documents, support thread | members, governance, e2e |
+| Member or board member calls every administrator action | members (iterates the registry), e2e |
+| Suspended member with a live session | members, e2e |
+| Duplicate and 20 parallel votes; votes racing the close; parallel publication and withdrawals | governance (real PostgreSQL) |
+| Vote after the deadline, before opening, after cancellation | integration, governance |
+| Wrong, expired, exhausted OTP; reused TOTP; phone-only session; step-up with one channel | integration, members |
+| MFA removal, role, contact and audit tampering with direct SQL as the web login | members |
+| Download without permission, before publication, before scanning | governance, e2e |
+| Changing certified results, ledger, minutes versions, resolutions | governance |
+
+## Not tested
+Real SMS, email or WhatsApp delivery; real authenticator apps; real ClamAV; Docker images (no daemon was available; the standalone server they contain was started directly); browsers other than Chromium; screen readers; target hosting under load; penetration test; UAT. Automated accessibility checks (axe, WCAG 2.2 A/AA rules) find only part of real barriers.
