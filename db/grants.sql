@@ -9,7 +9,7 @@ GRANT USAGE ON ALL SEQUENCES IN SCHEMA portal TO abyar_app;
 -- Reads are filtered by RLS (members/auth tables are server-only and filtered by the service layer).
 GRANT SELECT ON portal.members,portal.login_flows,portal.sessions,portal.auth_limits,portal.totp_enrollments,portal.step_ups,
   portal.polls,portal.poll_options,portal.poll_documents,portal.eligible_voters,portal.votes,portal.voting_rules,portal.results,portal.result_certifications,
-  portal.share_entries,portal.dividends,portal.documents,portal.document_versions,
+  portal.share_entries,portal.portfolio_disclosures,portal.documents,portal.document_versions,
   portal.meetings,portal.meeting_invites,portal.attendance,portal.agenda_items,portal.meeting_changes,portal.meeting_documents,
   portal.minutes,portal.minute_versions,portal.resolutions,portal.action_items,portal.news,portal.notifications,portal.notification_preferences,
   portal.identity_requests,portal.support_requests,portal.support_messages,portal.imports,portal.exports,portal.audit_events,portal.settings TO abyar_app;
@@ -22,7 +22,7 @@ GRANT UPDATE (member_no,name,status,is_board,joined_at) ON portal.members TO aby
 GRANT INSERT ON portal.identity_requests TO abyar_app;
 GRANT UPDATE (status,verify_sid,verify_attempts,verified_at) ON portal.identity_requests TO abyar_app;
 -- Append-only
-GRANT INSERT ON portal.audit_events,portal.votes,portal.share_entries,portal.voting_rules,portal.result_certifications,portal.support_messages,portal.exports,
+GRANT INSERT ON portal.audit_events,portal.votes,portal.share_entries,portal.portfolio_disclosures,portal.voting_rules,portal.result_certifications,portal.support_messages,portal.exports,
   portal.minutes,portal.minute_versions,portal.meeting_documents TO abyar_app;
 -- Drafts. Status, publication and electorate columns are reachable only through definer functions.
 GRANT INSERT (title,description,kind,audience,opens_at,closes_at,rule_id,minute_version_id,created_by) ON portal.polls TO abyar_app;
@@ -46,7 +46,7 @@ GRANT UPDATE (value,updated_by) ON portal.settings TO abyar_app;
 GRANT EXECUTE ON FUNCTION portal.actor_id(),portal.actor_admin(),portal.actor_board(),portal.audience_allowed(text),portal.is_runtime(),portal.setting_enabled(text),
   portal.publish_poll(uuid),portal.cancel_poll(uuid,text),portal.close_due_polls(),portal.poll_turnout(uuid),portal.minute_version_state(uuid),
   portal.schedule_meeting(uuid),portal.reschedule_meeting(uuid,timestamptz,timestamptz,text,text,text),portal.cancel_meeting(uuid,text),portal.finalize_meeting(uuid),
-  portal.decide_identity_request(uuid,boolean,text) TO abyar_app;
+  portal.decide_identity_request(uuid,boolean,text),portal.action_audience_allowed(uuid,uuid,uuid),portal.notification_visible(uuid,text,uuid) TO abyar_app;
 -- Background worker: no table access at all.
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='abyar_worker') THEN
@@ -55,3 +55,13 @@ DO $$ BEGIN
   GRANT EXECUTE ON FUNCTION portal.run_maintenance(),portal.claim_deliveries(integer),portal.finish_delivery(uuid,boolean) TO abyar_worker;
  END IF;
 END $$;
+
+-- Phase 2 workspace: RLS remains authoritative; board may progress only its own task through the narrow function.
+GRANT SELECT ON portal.institutional_spaces,portal.institutional_items,portal.institutional_seats,portal.institutional_history TO abyar_app;
+GRANT INSERT (kind,title,description,audience,status,starts_on,due_on,progress,owner_id,budget_sar,cost_sar,revenue_sar,reference,created_by) ON portal.institutional_spaces TO abyar_app;
+GRANT UPDATE (title,description,audience,status,starts_on,due_on,progress,owner_id,budget_sar,cost_sar,revenue_sar,reference) ON portal.institutional_spaces TO abyar_app;
+GRANT INSERT (space_id,kind,title,description,audience,status,due_on,assignee_id,severity,contract_amount,metric_target,metric_actual,metric_unit,document_version_id,reference,created_by) ON portal.institutional_items TO abyar_app;
+GRANT UPDATE (title,description,audience,status,due_on,assignee_id,severity,contract_amount,metric_target,metric_actual,metric_unit,document_version_id,reference) ON portal.institutional_items TO abyar_app;
+GRANT INSERT (space_id,member_id,responsibility,active,created_by) ON portal.institutional_seats TO abyar_app;
+GRANT UPDATE (responsibility,active) ON portal.institutional_seats TO abyar_app;
+GRANT EXECUTE ON FUNCTION portal.progress_institutional_task(uuid,integer,text) TO abyar_app;

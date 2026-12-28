@@ -14,7 +14,7 @@ export function normalizePhone(input){
 const first=async(c,sql,params=[]) => (await c.query(sql,params)).rows[0];
 const audit=(c,id,action)=>c.query("INSERT INTO audit_events(actor_id,action,entity_type) VALUES($1,$2,'auth')",[id,action]);
 const safe=async(fn)=>{try{return await fn();}catch{return null;}};
-async function limit(c,bucket,seconds,max){
+export async function limit(c,bucket,seconds,max){
  const r=await first(c,`INSERT INTO auth_limits(bucket,window_start,hits) VALUES($1,now(),1)
  ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN auth_limits.window_start<=now()-($2::int*interval '1 second') THEN 1 ELSE auth_limits.hits+1 END,
  window_start=CASE WHEN auth_limits.window_start<=now()-($2::int*interval '1 second') THEN now() ELSE auth_limits.window_start END RETURNING hits`,[bucket,seconds]);

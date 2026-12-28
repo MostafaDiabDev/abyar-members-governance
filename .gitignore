@@ -8,3 +8,6 @@ coverage/
 *.pem
 *.key
 .DS_Store
+
+# VPS deployment secrets, generated on the target host only.
+deploy/config/

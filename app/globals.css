@@ -83,3 +83,32 @@ dialog{border:0;border-radius:12px;padding:var(--s5);width:min(560px,calc(100vw 
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 @media print{.shell aside,.topbar,.actions,button{display:none}.shell{display:block}}
+/* Institutional workspace & statement presentation */
+.content{max-width:1520px}
+.workspace-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--s4)}
+.workspace-card{display:grid;gap:var(--s2);padding:var(--s4);border-radius:12px;border:1px solid var(--line);min-width:0;background:var(--surface);box-shadow:0 1px 4px #172b350b}
+.workspace-card h3{font-size:1.12rem;overflow-wrap:anywhere}
+.progress-caption{display:flex;justify-content:space-between;gap:var(--s2);font-size:var(--t-sm);color:var(--muted)}
+.work-section{min-width:0;padding-top:var(--s3);border-top:1px solid var(--line)}
+.work-section h3{margin-bottom:var(--s3)}
+.print-only{display:none}
+:root[data-theme=dark]{
+ color-scheme:dark;--navy:#183944;--navy-deep:#102b35;--teal:#57bead;--teal-ink:#91e0d3;
+ --ink:#e8f0f3;--muted:#b0c2ca;--bg:#111e25;--surface:#1e313a;--line:#38515b;--line-strong:#839ca6;
+ --good:#b6e8c5;--good-bg:#23533c;--warn:#ffe4a3;--warn-bg:#58441c;--bad:#ffc5c5;--bad-bg:#65333b;--info:#c5eaff;--info-bg:#244a61;
+}
+:root[data-theme=dark] button:not(.secondary):not(.link):not(.icon),:root[data-theme=dark] .button:not(.secondary){background:#0e665c;color:#fff}
+:root[data-theme=dark] button.danger{background:#99333c;color:#fff}
+:root[data-theme=dark] button.secondary,:root[data-theme=dark] .button.secondary{color:var(--ink)}
+:root[data-theme=dark] .badge:not(.good):not(.warn):not(.bad):not(.info){background:#405760;color:#eef5f8}
+:root[data-theme=dark] dialog{background:var(--surface)}
+:root[data-theme=dark] .toast.bad{background:#99333c}
+@media print{
+ :root,:root[data-theme=dark]{color-scheme:light;--ink:#172b35;--muted:#415058;--bg:#fff;--surface:#fff;--line:#d1d5d7;--line-strong:#8597a0;--teal-ink:#0f6a60;color:var(--ink);background:white}
+ .print-only{display:block;border-bottom:1px solid var(--line);padding-bottom:12px}
+ .staging,.skip,.toast-area,.filters,.pager,dialog{display:none!important}
+ .content{max-width:none;padding:0;gap:12px}
+ .panel,.stats,.workspace-card{box-shadow:none;background:white}
+ .table-wrap{overflow:visible}
+ tr{break-inside:avoid}
+}

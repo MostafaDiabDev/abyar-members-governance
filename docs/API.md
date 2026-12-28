@@ -15,10 +15,16 @@ Same-origin only. Mutations require `Origin` equal to `APP_ORIGIN` and an HttpOn
 | GET /api/files/:versionId | — | Decrypted attachment, if RLS allows and scan is clean |
 | POST /api/imports/:kind | raw CSV/XLSX, `X-File-Name` | Preview with per-row errors; commit with `imports.commit` |
 | GET /api/imports/:kind | — | Empty column template |
-| POST /api/exports/:kind | `{id?}`; members, shares, audit, ballots, attendance | CSV |
+| POST /api/exports/:kind | `{id?}`; members, shares, disclosures, audit, ballots, attendance (admin); portfolio (own only, no id); calendar (own meeting id) | CSV or ICS; fresh identity, audit and private no-store |
 | GET /api/health, ?ready=1 | — | Liveness; readiness checks the database |
 
 Input shapes are the `input:` entry of each action. Date-times are Riyadh wall-clock `YYYY-MM-DDTHH:mm`; money is a decimal string.
 
 ## Errors
 `{error: Arabic text, code, fields?}`. 400 validation, 401 no session, 403 role or origin, 404 absent **or not visible**, 409 state conflict, 413 size, 415 file type, 422 infected, 428 step-up needed (prove identity, then repeat the same request), 503 dependency unavailable. If a response is lost, reload before repeating: official transitions are not repeatable and duplicates are refused.
+
+## 0.3.0 operational contract
+`GET /api/health?ready=1` checks configuration and expected database schema without contacting external providers. Identity contact verification reserves before delivery; provider failure returns an Arabic retry/error response and consumes the attempt budget. Board-only task assignment returns `audience_mismatch`; direct minutes publication returns `minutes_publish_via_poll`; archive of linked evidence returns `document_in_use`. Document URLs and authorization are unchanged across storage backends; no public/presigned cloud URL is exposed.
+
+## 0.6.0 additions
+Actions: `institution.space_save`, `institution.item_save`, `institution.seat_save` admin + step-up; supply id and revision together on update. `institution.task_progress` board + own task/current parent scope; 409 stale/unavailable, refresh and retry only if authorized. Exports `institution-spaces` (all), `institution-items` and `institution-history` (workspace id) are administrator-only and audited. New `/search?q=...` is authenticated, dynamic, no-store and scoped to titles. `/manifest.webmanifest` and `/icons/*.png` contain only public installation metadata/assets; never credentials or records.

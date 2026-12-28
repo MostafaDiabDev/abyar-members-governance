@@ -46,6 +46,7 @@ export const polls={
  'actions.create':{role:'admin',input:shape({title:v.text(3,300),resolutionId:v.opt(v.id),meetingId:v.opt(v.id),assigneeId:v.id,dueOn:v.day}),async run(c,{member,input:i}){
   if(!i.resolutionId===!i.meetingId)throw new AppError('invalid_input',400);
   await need(c,"SELECT id FROM members WHERE id=$1 AND status='active'",[i.assigneeId]);
+  if(!(await one(c,'SELECT action_audience_allowed($1,$2,$3) AS allowed',[i.resolutionId,i.meetingId,i.assigneeId])).allowed)throw new AppError('audience_mismatch',403);
   const r=await one(c,'INSERT INTO action_items(title,resolution_id,meeting_id,assignee_id,due_on,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[i.title,i.resolutionId,i.meetingId,i.assigneeId,i.dueOn,member.id]);
   await audit(c,member,'action.created','action_item',r.id,{assignee:i.assigneeId});await notify(c,[i.assigneeId],'أُسندت إليك مهمة متابعة: '+i.title,'action',r.id);return {id:r.id};
  }},

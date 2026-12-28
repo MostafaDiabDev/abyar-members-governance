@@ -1,0 +1,8 @@
+[Unit]
+Description=ABYAR periodic health probe (review frequency first)
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=abyar-health.service
+[Install]
+WantedBy=timers.target

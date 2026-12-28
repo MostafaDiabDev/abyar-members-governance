@@ -1,0 +1,17 @@
+# Only edge publishes ports. TLS provision requires an approved DNS record and internet access.
+{$ABYAR_HOST} {
+	encode zstd gzip
+	request_body {
+		max_size 18MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy web:3000 {
+		# Exactly one trusted proxy; ignore client-supplied forwarding headers.
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+	}
+}

@@ -1,15 +1,22 @@
-import {randomBytes,createCipheriv,createDecipheriv} from 'node:crypto';
+import {seal,openEnvelope,asKeyring} from './keyring.mjs';
 import {Secret,TOTP} from 'otpauth';
 function totp(secret,label){return new TOTP({issuer:'Abyar',label,algorithm:'SHA1',digits:6,period:30,secret:Secret.fromBase32(secret)});}
 export function encryptSecret(secret,key,memberId){
- const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
- cipher.setAAD(Buffer.from(memberId)); const data=Buffer.concat([cipher.update(secret,'utf8'),cipher.final()]);
- return [iv,cipher.getAuthTag(),data].map(x=>x.toString('base64url')).join('.');
+ return 'v1.'+seal(Buffer.from(secret,'utf8'),key,'totp',memberId).toString('base64url');
 }
-export function decryptSecret(value,key,memberId){
- const [iv,tag,data]=value.split('.').map(x=>Buffer.from(x,'base64url'));
- const decipher=createDecipheriv('aes-256-gcm',key,iv); decipher.setAAD(Buffer.from(memberId)); decipher.setAuthTag(tag);
- return Buffer.concat([decipher.update(data),decipher.final()]).toString('utf8');
+export function readSecret(value,key,memberId){
+ if(typeof value!=='string')throw Error('invalid authenticator ciphertext');
+ const parts=value.split('.');
+ if(parts.length===2&&parts[0]==='v1'&&/^[A-Za-z0-9_-]+$/.test(parts[1]))return openEnvelope(Buffer.from(parts[1],'base64url'),key,'totp',memberId);
+ if(parts.length!==3||!parts.every(x=>/^[A-Za-z0-9_-]+$/.test(x)))throw Error('invalid authenticator ciphertext');
+ const [iv,tag,data]=parts.map(x=>Buffer.from(x,'base64url'));
+ if(iv.length!==12||tag.length!==16)throw Error('invalid legacy authenticator ciphertext');
+ return openEnvelope(Buffer.concat([iv,tag,data]),key,'totp',memberId,{legacy:true});
+}
+export function decryptSecret(value,key,memberId){return readSecret(value,key,memberId).data.toString('utf8');}
+export function rotateSecret(value,key,memberId){
+ const old=readSecret(value,key,memberId);
+ return old.version===1&&old.keyId===asKeyring(key).active?value:encryptSecret(old.data.toString('utf8'),key,memberId);
 }
 export function newTotp(label){const secret=new Secret({size:20}).base32;return {secret,uri:totp(secret,label).toString()};}
 export function validateTotp(secret,code,lastStep,now=Date.now()){

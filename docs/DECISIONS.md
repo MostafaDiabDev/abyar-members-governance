@@ -35,5 +35,37 @@
 | D20 | Engineering proposal | IBM Plex Sans Arabic (SIL OFL 1.1) is self-hosted as the provisional font; O07 remains open. |
 | O09 | Open | Whether TOTP or a passkey becomes mandatory for the administrator and board. Recommended; not enforced. SMS and email codes are not phishing-resistant. |
 | O10 | Open | One-time recovery codes. Not implemented: they would be a single-person bypass of the two-person recovery rule. |
-| O11 | Open | Dividends, share valuation and ownership percentage: source, approval and whether the denominator may be shown to members. Tables exist, no screens. |
+| O11 | Open | Dividends, share valuation and ownership percentage: source, approval and whether the denominator may be shown to members. Policy-gated screens now exist in 0.5.0; actual sources, method, authority, denominator visibility and any payment process remain unapproved. |
 | O12 | Open | Proxy voting/attendance and weighted rules are not supported and were not assumed. |
+
+## Added in 0.3.0 — engineering proposals, not vendor or client approval
+| ID | Status | Decision/context |
+|---|---|---|
+| D21 | Engineering proposal | Private S3-compatible adapter alongside local storage; hybrid migration is offline, source retained. Explicit versioning, conservative orphan-only deletion. Provider, budget, region and retention remain O05/O06. |
+| D22 | Engineering proposal | Separate versioned AES-GCM keyrings, backward-compatible decryption, owner-only offline rotation, retained keys for retained backups. No automated key deletion or KMS vendor selection. |
+| D23 | Engineering proposal | Generic SMTP notification transport (separate from OTP) enabled only with explicit SMTP_APPROVED and database policy. WhatsApp requires separate environment approval. No account activated. |
+| D24 | Engineering proposal | Backup manifest authenticated; complete private file backup needs offline verification, old unauthenticated restore requires explicit exception. |
+| D25 | Engineering safeguard | Enforce existing board-only confidentiality on assignments and historical notices; publish minutes only via the existing exact-version approval poll; reserve contact verification budget before delivery. No change to approved voting rules. |
+
+## Added in 0.4.0
+| ID | Status | Decision/context |
+|---|---|---|
+| D26 | User-confirmed (hosting type only) | VPS (Ubuntu + Docker) selected. No vendor, region, public domain, purchase or production deployment approved. |
+| D27 | Engineering proposal | Single-host staging stack: Caddy HTTPS, private PostgreSQL 16 TLS/SCRAM, role-separated web and worker, local encrypted volume, separate ClamAV; owner operations offline. Default to staging, generate secrets on host. |
+| D28 | Engineering safeguard | Role/TLS/schema readiness, worker heartbeat, offline backup and review before migrations; no auto-production activation. Local storage/backup retention and offsite location remain O05/O06. |
+
+## Added in 0.5.0 — engineering proposals, not new client approvals
+| ID | Status | Decision/context |
+|---|---|---|
+| D29 | Engineering proposal | Policy `policy.portfolio_disclosure` is absent/false by default. Admin may record approved per-member, type/date/year-specific nominal SAR per share, valuation SAR per share, ownership percentage, or annual-period distribution amount, with a source/approval reference. Exact recorded values only; no payout, automatic aggregate calculation, ownership denominator, annual allocation or legal certificate generation. Each dated type/year root is unique; revised or withdrawn as a new linked immutable record. O11 stays open. |
+| D30 | Engineering proposal | `policy.calendar_export` absent/false by default. After approval, a currently invited member can manually download a private, minimal calendar snapshot with generic title and times only. No external account, automatic sync or invite; an already downloaded file cannot be revoked, rescheduled or cancelled remotely. |
+| D31 | Engineering safeguard | Member CSV statement export uses own identity regardless of admin rights, requires fresh proof, is logged and no-store. Legacy financial placeholders remain intact but runtime access is revoked. |
+| D32 | Engineering proposal | Read-only staging health probe and optional, explicitly approved downtime backup cycle use an exclusive operator lock; no timer installed, destination or retention assumed. Release evidence checklist is structural only and cannot set flags or authorize production. O05/O06 remain open. |
+
+## Added in 0.6.0 — engineering proposals / safe implementation choices
+| ID | Status | Decision/context |
+|---|---|---|
+| D33 | Engineering proposal | Projects, investments, committees and goals tracked in institutional spaces, with task/milestone/contract/risk/KPI items; scope admin by default, board reading only for shared records when policy.institutional_workspace approved. Ordinary members do not receive institutional financial or contract data. Work assignments and committee entries limited to active board members; no new authority or changes to formal decisions. |
+| D34 | Engineering safeguard | Admin changes need recent identity proof, optimistic revision and immutable before/after history; no hard deletion. Only the assigned board member can progress own shared task via narrow definer. Financial figures and metrics are manually recorded with reference, exact decimal checks, never derived returns or automatic payments. Private member files cannot be linked to institutional records. |
+| D35 | Engineering proposal | Title-only current-session scoped search, private ideas via support, browser print PDF (not signed), optional local dark-theme preference and icon/manifest without service worker/push/offline private data; provisional mark/colors await O07. No external AI, electronic signing, messaging or paid integration. |
+| D36 | Engineering safeguard | Separate unapproved production-plan configuration; VPS start and maintenance/upgrades require matching environment and explicit flags plus structurally complete private release evidence. No operator or business approval is inferred; no automatic production activation. |

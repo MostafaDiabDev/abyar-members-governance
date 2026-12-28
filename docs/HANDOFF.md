@@ -1,38 +1,42 @@
-# Handoff — version 0.2.0, 27 December 2026
-Branch `claude/youthful-feynman-yi6u7q`, based on `main` at de96a04. The commit is the branch tip (`git log -1`).
-Stage: **MVP development complete for the workflows below; not staging-validated, not a release candidate, not production-approved, not deployed.**
+# Handoff — ABYAR 0.6.0 Server Release Candidate, 28 December 2026
 
-## Implemented
-Everything marked DONE in ROADMAP.md: login and step-up, member administration and imports, two-person identity requests, surveys/formal votes/minutes approval, meetings and attendance, resolutions and follow-up, ledger, documents, news, support, in-app notifications, audit, settings, exports, worker, backup/restore, Arabic RTL interface.
+Repository: MostafaDiabDev/abyar-members-governance. Branch `codex/institutional-release` continues the full verified 0.5.0 branch at `d258c51`, restored from its archived Git bundle. Remote main advertised `d294718c5916b0af9866556e744dcdc713913ea2` (PR #6). Historical release evidence is preserved: `git show d258c51:docs/HANDOFF.md`. This is continuation, not a rewrite. The owner chose VPS Ubuntu + Docker, not a provider, region, production domain, paid service or production activation.
 
-## Partial or missing
-- Email notifications: queue and retry only, no transport (O06). Old-contact security notices therefore stay queued.
-- Private files live on one host's disk; no object-storage adapter.
-- Dividends, valuation, ownership percentage (O11); recovery codes (O10); external calendar invitations; encryption-key rotation.
-- `PHONE_CHANNEL=whatsapp` is supported by the adapter and untested against Twilio.
+**Status:** complete source release candidate for installation and validation on an approved server. No real user data, real external provider calls, paid integrations, production start, or approved deployment. All `PRODUCTION_APPROVED`, `SMTP_APPROVED` and `WHATSAPP_APPROVED` defaults remain false; optional policies are unapproved/off by default. Never bypass authorization, formal governance, finance or authentication rules.
 
-## Verification run on this version (local container: Node 24.24, PostgreSQL 16, Chromium)
-| Check | Result |
+## 1. Implementation
+- Preserved earlier architecture and features: Next.js/React, private PostgreSQL, DB-enforced authorization, mobile+email verification and mandatory enrolled TOTP, invite-only accounts, admin also a board member with one vote, polls/certification, meetings, attendance, minutes and resolutions, member/identity administration, own contribution ledger and exact referenced disclosures, private documents, news, support, notifications, audit, protected exports, local/S3-compatible encrypted storage, versioned keys, rotation/migration, SMTP adapter gated off, backup/restore, optional minimal calendar exports and VPS TLS/SCRAM.
+- Migration 006 adds institutional spaces (projects, investments, committees, goals), scoped tasks/milestones/contracts/risks/KPIs, active-board assignments and committee seats, append-only before/after history and audit. Prior 001–005 unchanged. Admin-only writes require freshness and optimistic revision; board can view independently shared records only when policy enabled, and progress own assigned shared tasks through narrowly scoped SQL function. Admin and board workspaces, counts, scoped exports and evidence links track approved information, not fabricated financial metrics or returns. Existing private individual member documents cannot be linked to institutional records. Assignments/committee seats grant no governance authority. See INSTITUTIONAL.md.
+- Search titles within current session access; private suggestions via support; print-to-PDF own statement (not certified or signed); theme preferences, responsive layouts, provisional visual identity and manifest/icons for browser install, no service worker, no offline sensitive data or push.
+- Added delivery assets/standalone public copying. Hosting preflight checks institutional tables, RLS and immutable history grants. Production-plan generator on separate host leaves all approval flags false, rejects overwriting, generates new keys, no service starts. Deployment operations check stage, hostname, origin and all three approval flags; production start/prepare/bootstrap/upgrade/backup-cycle additionally require structurally complete private evidence. Operator verifies actual signed approvals/revision; checklist is not approval or security attestation. Backup/stop remain available. No new dependency.
+- All handoff, architecture, security, testing, deployment, roadmap, authorization and decisions docs updated. All migrations tracked and release source lock version 0.6.0.
+
+## 2. Independently obtained evidence
+Node 24.24.0; real local PostgreSQL 16.16; Chromium and disposable synthetic fixtures only.
+| Check | Actual result |
 |---|---|
-| `npm test` (PGlite) | 54 passed, 0 failed, 3 skipped (races need real PostgreSQL) |
-| `npm run test:pg` | 57 passed, 0 failed, 0 skipped |
-| `npm run build` | Succeeded |
-| `npm run test:e2e:flows` + `:pages` | All 8 scenarios passed; 34 page addresses, no horizontal overflow at 1440/768/390 px, no axe WCAG A/AA violations at 1440 and 390 px |
-| `npm run test:backup` | Passed: restore identical, tampering refused, RLS preserved |
-| `npm run test:load` | 50 users, 986 requests, 0 errors, p95 38 ms; 50 simultaneous votes all stored. This machine, database on the same host |
-| `npm audit` | 0 known vulnerabilities |
-| Docker images | **Blocked**: no Docker daemon. The standalone server was started directly and answered |
-| Real OTP, authenticator apps, ClamAV, penetration test, UAT | **Not run** |
-| GitHub CI | **None**: no workflow exists, by project policy |
+| npm ci | Pass, 103 installed packages |
+| npm test (PGlite) | 79 passed, 0 failed, 7 PG-specific skips, 86 total |
+| npm run test:pg | 86 passed, 0 failed/skipped; real PG incl. auth, voting/race conditions, financial disclosure history, institutional scope/role/races, exact migration checksums and actual 005→006 upgrades twice preserving existing rows |
+| BUILD_STANDALONE=1 npm run build | Passed optimized production build, standalone routes/static/public assets |
+| E2E_STANDALONE=1 npm run test:e2e | 10/10 passed, 68.80 s. Institutional admin and board, scoped search/exports, mobile/desktop print/theme/manifest, prior workflows; no overflow at 1440/768/390, automated axe A/AA, no CSP/script errors or sensitive server output |
+| test:load, isolated | 50 users, 939 requests, 0 errors; p50 47 ms, p95 189 ms, max 299 ms; 50/50 burst voters in 682 ms. Earlier concurrent run contended with test workloads and failed; isolated final run passed, not an SLA. |
+| test:hosting:tls | 1 passed; real PostgreSQL TLS-only/SCRAM setup with wrong password, CA and plaintext refused |
+| test:backup | 1 passed; real encrypted backup/restore, tamper/missing data refusal, verified file decryption; 4.74 s |
+| npm audit --json | 0 known vulnerable packages reported; not independent penetration testing |
+| Compose/Caddy | Official CLI checksums verified (Compose 2.39.4 SHA256, Caddy 2.10.2 SHA512); config valid for staging and unapproved production plan; Caddy warns about redundant explicit forwarding headers, intentional single-proxy handling. No Docker daemon, image build or container run. |
+| Release gate | Empty evidence template rejected (exit 1), mocked command tests reject unknown/mismatched flags, missing evidence, approval/window and failed backup; real unapproved setup refuses start before Docker |
+| Repository/migrations | 001–005 exact checksum/preserved source; structure verification and shell syntax, diff check |
+| External/real target acceptance | NOT performed: real server, DNS/TLS/OTP/email/TOTP app/ClamAV/S3, independent pentest, manual accessibility and UAT |
 
-## Known defects and concerns
-No open functional defect is known. Accepted limits are in SECURITY.md under "Known limits"; read them before staging.
-Migration 001 is unchanged. Migration 002 is new and has only ever been applied to disposable databases.
+The earlier failed browser test due to duplicate test locator and a resource-contended run were corrected/repeated; the fully isolated final browser run passed. No data or live providers were used. Reproduce with Node 24, PostgreSQL 16 client/server, OpenSSL, optional PG_BIN; npm ci/test/test:pg/test:hosting:tls/test:backup. Build with BUILD_STANDALONE=1, copy .next/static to .next/standalone/.next/static and public to .next/standalone/public, then E2E_STANDALONE=1 npm run test:e2e and test:load with Chromium (PW_CHROMIUM if necessary). Use isolated workloads and disposable DB.
 
-## Decisions needed (DECISIONS.md)
-O01 voting rule — blocks real formal votes. O02/O08 legal authority and certification. O03 result disclosure. O04 recovery and identity changes. O05 privacy, residency, retention — blocks real data. O06 hosting, SMS/email providers, budget. O07 brand and UI. O09 administrator MFA. O10–O12. Proposals D09–D20 should be confirmed or rejected by the owner.
+## 3. Remaining real-server decisions and work
+- O01–O12 remain open unless confirmed and recorded by owner. No quorum/conduct rules, legal effect, approval authority, economic returns/percent denominator, retention/privacy/residency/proxy/emergency recovery rules assumed. Formal decisions require approved rule. Institution board sharing, disclosure and calendar policies require approval. No automated payouts, electronic signing, external AI/calendar account/WhatsApp, push or other paid integration enabled. Any new scope requires agreement.
+- Approve provider/region/domain, verified test contacts, real SMS/email and authenticator apps, live scanning, target access and TLS, storage and credentials if used, SMTP if approved, monitoring alert owner, off-host backup and key escrow, timed restore and target load, assistive technology/real devices, independent penetration test and remediation, client UAT and legal decisions. No claim of statutory compliance.
+- Fresh approved staging: follow HOSTING.md for init/prepare/configure/bootstrap/start/health. Existing PostgreSQL: verified backup and approved upgrade, never prepare over the volume. Production needs separate reviewed infrastructure/config, written signoff and reviewed private evidence; plan-only command never grants approval. Do not import test data into production. Keep deploy/config out of Git, record image digests on target, protect Docker/SSH, rotate certificates and keys as documented. No automated schedule installed.
 
-## Next developer or agent
-1. Read AGENTS.md (including "Working notes"), then DECISIONS.md and SECURITY.md.
-2. Run the table above; `npm run preview:synthetic` shows the product with synthetic data.
-3. Continue with "Next tasks" in ROADMAP.md. The first that needs no outside input is an object-storage adapter or key rotation; everything ahead of them needs a client decision or credentials.
+## 4. Publishing and transfer
+Full source and incremental Git bundle preserve all post-PR #6 work. Local branch only until a verified successful remote push; never merge without repository owner. Record actual publishing results below. See archive START-HERE.md for restoration and transfer.
+
+**Actual publishing:** Implementation commit `a44c9c8569b966f38176de07b2211e6547f0af33`. Noninteractive push (verified CA) returned exit 128, cannot read GitHub username. No remote branch or PR was created; remote main was not changed. The source and Git bundle include this record. Owner can authenticate securely and push/open a PR for review using START-HERE.md.

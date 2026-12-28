@@ -5,3 +5,6 @@ node_modules
 tests
 docs
 *.log
+deploy/config/
+*.bundle
+*.zip

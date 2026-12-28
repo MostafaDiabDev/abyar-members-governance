@@ -1,6 +1,6 @@
 {
   "name": "abyar-members-governance",
-  "version": "0.2.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -21,12 +21,17 @@
     "check": "node scripts/check.mjs && npm test && npm run build",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "db:bootstrap": "node --env-file-if-exists=.env.local scripts/bootstrap.mjs",
-    "worker": "node --env-file-if-exists=.env.local scripts/worker.mjs"
+    "worker": "node --env-file-if-exists=.env.local scripts/worker.mjs",
+    "crypto:maintain": "node --env-file-if-exists=.env.local scripts/crypto-maintenance.mjs",
+    "test:hosting:tls": "TEST_PG_TLS=1 node scripts/pg-test.mjs node tests/ops/hosting-tls.mjs",
+    "release:check": "node scripts/release-check.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1197.0",
     "@fontsource/ibm-plex-sans-arabic": "6.0.0",
     "fflate": "0.8.4",
     "next": "16.5.3",
+    "nodemailer": "11.4.1",
     "otpauth": "9.6.0",
     "pg": "8.23.1",
     "qrcode": "1.5.4",

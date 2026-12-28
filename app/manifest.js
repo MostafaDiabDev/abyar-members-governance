@@ -1,0 +1,2 @@
+// Install metadata only: no service worker, offline cache, push or external requests.
+export default function manifest(){return {id:'/',name:'أبيار | منصة الأعضاء والحوكمة',short_name:'أبيار',description:'منصة الأعضاء الخاصة',lang:'ar',dir:'rtl',start_url:'/dashboard',scope:'/',display:'standalone',background_color:'#f6f8fa',theme_color:'#214b59',icons:[{src:'/icons/abyar-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/icons/abyar-512.png',sizes:'512x512',type:'image/png',purpose:'any'}]};}
