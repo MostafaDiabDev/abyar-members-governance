@@ -10,7 +10,7 @@
 
 `E2E_SHOTS=dir` saves screenshots of every page at three widths.
 
-**What is stubbed.** OTP delivery: unit tests inject a provider; browser tests preload `tests/e2e/network-stub.mjs`, which intercepts the Twilio host inside the test process. The application has no such switch. The virus scanner is a protocol-level stand-in for ClamAV.
+**What is stubbed.** OTP delivery: unit tests inject a provider; browser tests preload `tests/e2e/network-stub.mjs`, which intercepts the Twilio host inside the test process. The application has no such switch. The virus scanner is a protocol-level stand-in for ClamAV. S3 tests use an in-memory command client, SMTP tests use an injected mailer; no live accounts or messages.
 
 ## Coverage of required negative scenarios
 | Scenario | Where |
@@ -28,3 +28,26 @@
 
 ## Not tested
 Real SMS, email or WhatsApp delivery; real authenticator apps; real ClamAV; Docker images (no daemon was available; the standalone server they contain was started directly); browsers other than Chromium; screen readers; target hosting under load; penetration test; UAT. Automated accessibility checks (axe, WCAG 2.2 A/AA rules) find only part of real barriers.
+
+## 0.3.0 regression additions
+- hardening.test.mjs: forbidden board assignment via service/SQL, historical notice after demotion, unauthorized minutes direct publish and state access, provider reservation and quota, delivery failure; migration 003/004.
+- storage.test.mjs: legacy decryption, wrong key/context/authentication, distinct keyrings, invalid/disabled configs, fake versioned S3, conditional operations, migration/rotation/hybrid failures, TOTP rotation and SMTP generic payload with TLS requirements.
+- Backup drill: authenticated manifest, payload tampering, missing AUTH/destination/source, real PostgreSQL restore plus file decryption and RLS.
+- Exact results and environment are maintained in HANDOFF.md. No claims of a live provider or independent penetration test.
+
+## 0.4.0 deployment verification
+- hosting.test.mjs validates no-overwrite config generation, distinct credentials, CA/hostname and restrictive stage/URL plus real role metadata and overgrant refusal. `npm run test:hosting:tls` needs real PostgreSQL, OpenSSL and psql, simulates fresh VPS role init, exact deployed pg_hba, TLS/SCRAM, migration and incorrect CA/password/plaintext rejection.
+- Build standalone with `BUILD_STANDALONE=1 npm run build`, copy .next/static into .next/standalone/.next/static, then `E2E_STANDALONE=1 npm run test:e2e` / `test:load` to exercise the exact standalone server. See HANDOFF.md for measured results. Docker CLI configuration validation is not image building or running a Docker host.
+
+## 0.5.0 regression additions
+- `disclosures.test.mjs`: default closed policy, positive exact decimal record, negative validation, direct SQL RLS and no legacy grants, append-only correction/withdrawal, distinct subjects, own statement and calendar scope, cancellation, step-up and audit.
+- `hosting.test.mjs`: actual PostgreSQL denies readiness for unsafe disclosure mutation grants/RLS disabled. `deploy.test.mjs` mocks Docker/curl commands to check health/approval/failure gating; not a real container run.
+- `release.test.mjs` proves missing checks/invalid version/revision/mandatory N/A remain blocked. Complete check does not verify signatures.
+- New browser workflow: enable synthetic approved policies in Arabic admin settings, enter own scoped disclosure, verify own CSV and minimal ICS, withdraw record, reject a forged owner ID; includes new admin page in the responsive/axe suite.
+- See current HANDOFF.md for exact new totals. All test data are synthetic, no service activated.
+- `upgrade.test.mjs` uses actual 001–004 migrations and recorded SHA-256, an existing synthetic ledger row and legacy placeholder row, then actual 005 migrate twice. Asserts unchanged old checksums, preserved records, closed policy, revoked legacy read, no fabricated disclosure. Real PostgreSQL concurrent revision test confirms only one successor commits.
+
+## 0.6.0 additions
+- institutional.test.mjs: default closed board policy and role denial, exact money, independent nested audience, stale writes, narrowly scoped assignee status, risk/KPI validation, legacy file guard, private suggestions, search, export and immutable history, committee scope and archive. Hosting metadata refuses institutional RLS disabled/history overgrant. Upgrade regression applies 006 and repeats migrations without loss of 004/005 evidence.
+- Browser flow checks admin record and task creation, board assignee and search confidentiality, dark accessibility, print media, manifest/icons and private history exports; includes new routes in responsive/axe coverage. See HANDOFF.md for actual results.
+- PostgreSQL-only simultaneous stale institutional revisions accept only one successful writer; actual 005→006 upgrade and repeat migration preserve prior disclosures and other records. Production-plan generator tests protected config, stage/host validation and permanently false initial flags; mock ops verify mismatched stage or approval/missing evidence prevents start. Actual Compose/Caddy config validates both stages; not a live host test.

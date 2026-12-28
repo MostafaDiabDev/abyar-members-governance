@@ -1,0 +1,9 @@
+# Do NOT install before approval of a maintenance window, off-host destination and recovery owner.
+[Unit]
+Description=ABYAR offline encrypted backup with controlled restart
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/abyar
+ExecStart=/opt/abyar/deploy/vps.sh backup-cycle --approved-window
+TimeoutStartSec=3600

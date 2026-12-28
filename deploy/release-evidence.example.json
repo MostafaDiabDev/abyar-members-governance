@@ -1,0 +1,86 @@
+{
+  "version": "0.6.0",
+  "revision": "",
+  "evidence": {
+    "governance_quorum_and_rules": {
+      "status": "pending",
+      "reference": ""
+    },
+    "legal_privacy_residency_retention": {
+      "status": "pending",
+      "reference": ""
+    },
+    "identity_recovery_and_admin_factor": {
+      "status": "pending",
+      "reference": ""
+    },
+    "hosting_dns_and_tls": {
+      "status": "pending",
+      "reference": ""
+    },
+    "approved_sms_delivery": {
+      "status": "pending",
+      "reference": ""
+    },
+    "approved_email_otp_delivery": {
+      "status": "pending",
+      "reference": ""
+    },
+    "authenticator_real_devices": {
+      "status": "pending",
+      "reference": ""
+    },
+    "document_scanner_real": {
+      "status": "pending",
+      "reference": ""
+    },
+    "storage_and_key_recovery": {
+      "status": "pending",
+      "reference": ""
+    },
+    "offhost_backup_and_timed_restore": {
+      "status": "pending",
+      "reference": ""
+    },
+    "monitoring_incident_owner_and_schedule": {
+      "status": "pending",
+      "reference": ""
+    },
+    "target_load_and_accessibility": {
+      "status": "pending",
+      "reference": ""
+    },
+    "independent_security_findings_closed": {
+      "status": "pending",
+      "reference": ""
+    },
+    "client_uat_and_brand": {
+      "status": "pending",
+      "reference": ""
+    },
+    "optional_policy_decisions": {
+      "status": "pending",
+      "reference": ""
+    },
+    "written_release_authorization": {
+      "status": "pending",
+      "reference": ""
+    },
+    "smtp_notifications": {
+      "status": "pending",
+      "reference": ""
+    },
+    "whatsapp_channel": {
+      "status": "pending",
+      "reference": ""
+    },
+    "cloud_object_storage": {
+      "status": "pending",
+      "reference": ""
+    },
+    "external_calendar_sync": {
+      "status": "pending",
+      "reference": ""
+    }
+  }
+}

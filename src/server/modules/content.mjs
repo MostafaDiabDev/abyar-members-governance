@@ -4,6 +4,7 @@ import {one,need,audit,change,notify,audienceIds,adminIds} from './common.mjs';
 export const content={
  'documents.publish_version':{role:'admin',input:shape({id:v.id}),async run(c,{member,input}){
   const d=await need(c,'SELECT v.id,v.document_id,v.scan_status,v.published_at,d.title,d.scope,d.owner_id,d.status,d.category FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE v.id=$1 FOR UPDATE OF v',[input.id]);
+  if(d.category==='minutes')throw new AppError('minutes_publish_via_poll');
   if(d.scan_status!=='clean'||d.status==='archived')throw new AppError('document_not_ready');if(d.published_at)throw new AppError('conflict');
   await c.query('UPDATE document_versions SET published_at=now() WHERE id=$1',[d.id]);if(d.status==='draft')await c.query("UPDATE documents SET status='published' WHERE id=$1",[d.document_id]);
   await audit(c,member,'document.published','document_version',d.id,{document:d.document_id,scope:d.scope});
@@ -22,7 +23,7 @@ export const content={
   const n=await change(c,'UPDATE news SET published_at=now() WHERE id=$1 AND published_at IS NULL RETURNING title,audience',[input.id]);await audit(c,member,'news.published','news',input.id);await notify(c,await audienceIds(c,n.audience),'خبر جديد: '+n.title,'news',input.id);
  }},
  'news.archive':{role:'admin',input:shape({id:v.id}),async run(c,{member,input}){await change(c,'UPDATE news SET archived_at=now() WHERE id=$1 AND archived_at IS NULL RETURNING id',[input.id]);await audit(c,member,'news.archived','news',input.id);}},
- 'support.create':{role:'member',input:shape({kind:v.oneOf(['general','data','technical','complaint']),subject:v.text(3,200),body:v.text(3,5000)}),async run(c,{member,input}){
+ 'support.create':{role:'member',input:shape({kind:v.oneOf(['general','data','technical','complaint','suggestion']),subject:v.text(3,200),body:v.text(3,5000)}),async run(c,{member,input}){
   const n=await one(c,"SELECT count(*)::int AS n FROM support_requests WHERE member_id=$1 AND created_at>now()-interval '1 day'",[member.id]);if(n.n>=10)throw new AppError('conflict');
   const r=await one(c,'INSERT INTO support_requests(member_id,kind,subject) VALUES($1,$2,$3) RETURNING id',[member.id,input.kind,input.subject]);await c.query('INSERT INTO support_messages(request_id,author_id,body) VALUES($1,$2,$3)',[r.id,member.id,input.body]);
   await audit(c,member,'support.opened','support_request',r.id);await notify(c,await adminIds(c),'طلب دعم جديد: '+input.subject,'support',r.id);return {id:r.id};

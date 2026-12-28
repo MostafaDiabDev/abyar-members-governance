@@ -1,4 +1,6 @@
 import {AppError} from '../errors.mjs';
+import {hash,limit} from '../auth.mjs';
+import {authorized} from '../actions.mjs';
 import {shape,v} from '../validate.mjs';
 import {one,need,audit,notify,rows,adminIds} from './common.mjs';
 const reason=v.text(5,1000),evidence=v.text(3,200);
@@ -11,17 +13,30 @@ export const identity={
  // Own contact change: prove the new channel first, then administrative approval applies it.
  'identity.request_contact':{role:'member',fresh:true,input:shape({channel:v.oneOf(['phone','email']),value:v.text(3,254),reason}),async run(c,{member,m,input,deps}){
   const value=contact(input.channel,input.value);if(value===m[input.channel])throw new AppError('same_contact');
-  // A generic answer here would hide nothing useful from a verified member and would leave them stuck; attempts are capped.
-  const used=await one(c,"SELECT count(*)::int AS n FROM identity_requests WHERE requested_by=$1 AND created_at>now()-interval '1 day'",[member.id]);if(used.n>=3)throw new AppError('request_already_open');
+  // Reserve before any provider call. Both failed sends and successful sends consume the quota.
+  if(await one(c,"SELECT 1 FROM identity_requests WHERE subject_id=$1 AND kind='contact_change' AND status IN ('verifying','pending')",[member.id]))throw new AppError('request_already_open');
+  const used=await one(c,"SELECT count(*)::int AS n FROM identity_requests WHERE requested_by=$1 AND created_at>now()-interval '1 day'",[member.id]);
+  if(used.n>=3)return {limited:true};
   await ensureFree(c,input.channel,value);
-  let sid=null;try{sid=await deps.provider.send(input.channel,value);}catch{}
+  const recipientOk=await limit(c,'identity:recipient:'+hash(value),600,3);
+  const globalOk=input.channel==='phone'?await limit(c,'global:sms-day',86400,deps.smsDailyLimit??200):await limit(c,'identity:email-day',86400,200);
+  if(!recipientOk||!globalOk)return {limited:true};
+  const r=await one(c,`INSERT INTO identity_requests(kind,subject_id,requested_by,${input.channel==='phone'?'new_phone':'new_email'},reason,status) VALUES('contact_change',$1,$1,$2,$3,'verifying') RETURNING id`,[member.id,value,input.reason]);
+  await audit(c,member,'identity.requested','identity_request',r.id,{kind:'contact_change',channel:input.channel});return {id:r.id,channel:input.channel,value};
+ },async afterCommit(r,{auth,token,deps}){
+  if(r.limited)throw new AppError('delivery_limited',429);
+  let sid=null;try{sid=await deps.provider.send(r.channel,r.value);}catch{}
+  await authorized(auth,token,{role:'member'},async(c,member)=>{
+   await need(c,"SELECT id FROM identity_requests WHERE id=$1 AND requested_by=$2 AND status='verifying' AND expires_at>now() FOR UPDATE",[r.id,member.id]);
+   if(sid)await c.query('UPDATE identity_requests SET verify_sid=$2 WHERE id=$1',[r.id,sid]);
+   else{await c.query("UPDATE identity_requests SET status='cancelled' WHERE id=$1",[r.id]);await audit(c,member,'identity.delivery_failed','identity_request',r.id);}
+  });
   if(!sid)throw new AppError('delivery_failed',503);
-  const r=await one(c,`INSERT INTO identity_requests(kind,subject_id,requested_by,${input.channel==='phone'?'new_phone':'new_email'},reason,status,verify_sid) VALUES('contact_change',$1,$1,$2,$3,'verifying',$4) RETURNING id`,[member.id,value,input.reason,sid]);
-  await audit(c,member,'identity.requested','identity_request',r.id,{kind:'contact_change',channel:input.channel});return {id:r.id};
+  return {id:r.id};
  }},
  'identity.verify_contact':{role:'member',input:shape({id:v.id,code:v.text(6,6)}),async run(c,{member,input,deps}){
   const r=await need(c,"SELECT id,new_phone,verify_sid,verify_attempts FROM identity_requests WHERE id=$1 AND subject_id=$2 AND requested_by=$2 AND status='verifying' AND expires_at>now() FOR UPDATE",[input.id,member.id]);
-  if(r.verify_attempts>=5)throw new AppError('request_not_open');
+  if(!r.verify_sid||r.verify_attempts>=5)throw new AppError('request_not_open');
   await c.query('UPDATE identity_requests SET verify_attempts=verify_attempts+1 WHERE id=$1',[r.id]);
   let ok=false;try{ok=await deps.provider.check(r.new_phone?'phone':'email',r.verify_sid,input.code);}catch{}
   if(!ok)return {verified:false}; // returned, not thrown, so that the attempt counter is committed

@@ -47,7 +47,14 @@ export async function uploadDocument(auth,token,data,filename,fields,{storage,sc
    await audit(c,member,'document.uploaded','document_version',ver.id,{document:documentId,version:n,scan});
    return {id:documentId,versionId:ver.id,version:n,scan};
   });
- }catch(e){await storage.remove(key);throw e;}
+ }catch(e){
+  // A lost COMMIT response is ambiguous. Never delete bytes until a fresh authorized transaction proves no reference.
+  try{
+   const referenced=await authorized(auth,token,{role:'admin'},async c=>!!await one(c,'SELECT id FROM document_versions WHERE storage_key=$1',[key]));
+   if(!referenced)await storage.remove(key);
+  }catch{log('file.cleanup_deferred');}
+  throw e;
+ }
 }
 export async function rescan(auth,token,versionId,{storage,scanner}){
  const id=shape({id:v.id})({id:versionId}).id;if(!storage)throw new AppError('storage_unconfigured',503);

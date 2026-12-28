@@ -1,4 +1,26 @@
 # Changelog
+## 0.6.0 — 28 December 2026 (institutional release candidate)
+- Added projects/investments, committees, strategic goals, tasks, milestones, contracts, risks and metrics; independent board scope and immutable revision history.
+- Added executive indicators, title-only scoped search, private ideas, print-to-PDF via browser, theme preference and install metadata/icon assets (no private-data cache).
+- New migration 006 and readiness checks; no new dependencies, providers, legal approvals or real records. Existing architecture and auth preserved.
+
+## 0.5.0 — 27 December 2026 (release candidate)
+- Optional policy-gated, member-specific financial disclosures, date/period reporting, immutable corrections and withdrawal, own CSV statements and administrative disclosure export. No derived financial rules or data.
+- Minimal private manual ICS meeting download; no connected provider or invitations.
+- Migration 005; exact numeric/RLS and additional permission preflight, local health probe, approved-window backup cycle, operator lock, systemd examples and release evidence checker.
+- Revalidated real PostgreSQL, optimized standalone, browser flows, backup/restore, TLS role separation and load; see HANDOFF.md. No production authorization.
+
+## 0.4.0 — 27 December 2026 (hosting readiness)
+- Added isolated VPS Docker Compose stack with private TLS PostgreSQL, Caddy HTTPS, web + worker + scanner, owner-only tools. Host-only secret and CA generation; prepare/bootstrap/start/backup/export/upgrade scripts.
+- Database role and grant verification, strict hosting connection checks, worker heartbeat, actual PostgreSQL TLS/SCRAM regression and standalone browser/load test support.
+- Arabic upload and operations runbook. No production activation or provider purchase.
+
+## 0.3.0 — 27 December 2026 (development branch)
+- Migrations 003/004: board confidentiality for tasks and notifications, minutes publication/evidence guards, contact delivery reservation.
+- Private S3-compatible object storage, legacy-compatible versioned encryption, offline verification/migration/rotation, generic opt-in TLS SMTP adapter.
+- Authenticated and verified backup/restore, readiness probe, Arabic audience-aware assignment/verification status UI.
+- Deployment, recovery and handoff documentation updated; no production approval, vendor activation or live data.
+
 ## 0.2.0 — 27 December 2026
 - Member administration: create, edit, suspend, board seats, CSV/XLSX import with preview, exports, session control.
 - Two-person identity requests: contact change, authenticator reset, administrator transfer. Step-up verification.

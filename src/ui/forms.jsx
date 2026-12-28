@@ -38,17 +38,18 @@ function Field({f,error,value,onChange}){
   {f.hint&&<p className="hint" id={id+'h'}>{f.hint}</p>}{error&&<p className="field-error" id={id+'e'}>{error}</p>}</div>;
 }
 const visible=(f,v)=>!f.showIf||Object.entries(f.showIf).every(([k,x])=>[].concat(x).includes(v[k]));
+const resolvedField=(f,v)=>f.optionsBy?{...f,options:f.optionsBy.choices[v[f.optionsBy.field]]||[]}:f;
 export function ActionForm({action,upload,fields,hidden={},submit='حفظ',success='تم الحفظ',next,onDone,reset=true,danger}){
  const init=()=>Object.fromEntries(fields.map(f=>[f.name,f.value??(f.type==='checkbox'?false:f.type==='checks'?[]:'')]));
  const {call,say}=useContext(Ctx),router=useRouter(),[v,setV]=useState(init),[errors,setErrors]=useState({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[round,setRound]=useState(0),form=useRef(null);
  async function go(e){e.preventDefault();e.stopPropagation();setBusy(true);setErrors({});setError('');
-  const body={...hidden};for(const f of fields)if(visible(f,v)&&!f.local)body[f.name]=v[f.name];
+  const body={...hidden};for(const f of fields)if(visible(f,v)&&!f.local){if(f.optionsBy&&!resolvedField(f,v).options.some(o=>o.value===v[f.name])){setBusy(false);setError('اختر مكلفاً من الفئة المؤهلة.');return;}body[f.name]=v[f.name];}
   const d=await call(()=>{if(!upload)return send('/api/actions/'+action,body);const fd=new FormData();for(const [k,x] of Object.entries(body))if(x!==''&&x!==undefined&&x!==null)fd.append(k,x);return fetch('/api/files',{method:'POST',body:fd});});
   setBusy(false);
   if(d.error){setErrors(d.fields||{});setError(d.error);requestAnimationFrame(()=>form.current?.querySelector('[aria-invalid]')?.focus());return;}
   say(d.scan==='pending'?'رُفع الملف وهو محجوز حتى يكتمل فحصه.':success);if(reset){setV(init());setRound(round+1);}onDone?.(d);if(next)router.push(next.replace('{id}',d.id||''));router.refresh();
  }
- return <form ref={form} onSubmit={go} key={round} noValidate={false}>{fields.filter(f=>visible(f,v)).map(f=><Field key={f.name} f={f} error={errors[f.name]} value={v[f.name]} onChange={x=>setV(o=>({...o,[f.name]:x}))}/>)}{error&&<p role="alert" className="alert">{error}</p>}<button className={danger?'danger':''} disabled={busy}>{busy?'جاري التنفيذ…':submit}</button></form>;
+ return <form ref={form} onSubmit={go} key={round} noValidate={false}>{fields.filter(f=>visible(f,v)).map(f=><Field key={f.name} f={resolvedField(f,v)} error={errors[f.name]} value={v[f.name]} onChange={x=>setV(o=>{const next={...o,[f.name]:x};for(const target of fields)if(target.optionsBy?.field===f.name)next[target.name]='';return next;})}/>)}{error&&<p role="alert" className="alert">{error}</p>}<button className={danger?'danger':''} disabled={busy}>{busy?'جاري التنفيذ…':submit}</button></form>;
 }
 // Opens any ActionForm in a dialog; with no fields it is a confirmation.
 export function DialogForm({label,title,text,tone='',...form}){

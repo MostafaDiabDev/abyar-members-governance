@@ -1,0 +1,109 @@
+# Separate from the root development compose. No public DB, antivirus or web port.
+name: abyar
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    env_file: [./config/db.env]
+    entrypoint: ["/bin/sh", "/bootstrap/db-entrypoint.sh"]
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/var/lib/postgresql/abyar-tls/server.crt", "-c", "ssl_key_file=/var/lib/postgresql/abyar-tls/server.key", "-c", "hba_file=/bootstrap/pg_hba.conf", "-c", "password_encryption=scram-sha-256"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db-entrypoint.sh:/bootstrap/db-entrypoint.sh:ro
+      - ./db-init.sh:/docker-entrypoint-initdb.d/10-abyar.sh:ro
+      - ./pg_hba.conf:/bootstrap/pg_hba.conf:ro
+      - ./config/tls/server.crt:/tls/server.crt:ro
+      - ./config/tls/server.key:/tls/server.key:ro
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U abyar_app -d abyar"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes: [clam-db:/var/lib/clamav]
+    networks: [scanner, scanner-egress]
+    healthcheck:
+      test: ["CMD", "clamdscan", "--ping", "1"]
+      interval: 20s
+      timeout: 10s
+      retries: 30
+      start_period: 180s
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+  web:
+    build: {context: .., target: web}
+    restart: unless-stopped
+    env_file: [./config/web.env]
+    volumes:
+      - files:/data/files
+      - ./config/tls/db-ca.crt:/certs/db-ca.crt:ro
+    depends_on:
+      db: {condition: service_healthy}
+      clamav: {condition: service_healthy}
+    networks: [private, scanner, web-egress, frontend]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+  worker:
+    build: {context: .., target: tools}
+    restart: unless-stopped
+    env_file: [./config/worker.env]
+    volumes: [./config/tls/db-ca.crt:/certs/db-ca.crt:ro]
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [private, worker-egress]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "node", "scripts/worker-health.mjs"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+  edge:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    env_file: [./config/edge.env]
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [frontend, edge-egress]
+    depends_on:
+      web: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+  owner:
+    profiles: [maintenance]
+    build: {context: .., target: ops}
+    env_file: [./config/owner.env]
+    volumes:
+      - files:/data/files
+      - backups:/data/backups
+      - ./config/tls/db-ca.crt:/certs/db-ca.crt:ro
+      - ./config/backup-key:/run/abyar-backup/key:ro
+    networks: [private]
+    depends_on:
+      db: {condition: service_healthy}
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    command: ["node", "scripts/hosting-check.mjs", "owner"]
+volumes:
+  db-data: {}
+  files: {}
+  backups: {}
+  clam-db: {}
+  caddy-data: {}
+  caddy-config: {}
+networks:
+  frontend: {internal: true}
+  private: {internal: true}
+  scanner: {internal: true}
+  web-egress: {}
+  worker-egress: {}
+  scanner-egress: {}
+  edge-egress: {}

@@ -1,0 +1,9 @@
+# Copy only after replacing /opt/abyar with the actual trusted, root-owned installation path.
+[Unit]
+Description=ABYAR read-only staging health probe
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/abyar
+ExecStart=/opt/abyar/deploy/vps.sh health
+TimeoutStartSec=60
