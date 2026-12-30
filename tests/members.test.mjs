@@ -81,7 +81,7 @@ test('administrator transfer keeps exactly one administrator and needs an indepe
 });
 test('step-up of an enrolled member uses TOTP only and rejects a replayed code',async()=>{
  const s=await w.login(await w.add('مصادقة')),e=await auth.enroll(s.token),t=new TOTP({secret:Secret.fromBase32(e.secret)});await auth.confirmEnrollment(s.token,t.generate({timestamp:Date.now()-30000}));
- await pg.query('DELETE FROM portal.auth_limits');const a=await auth.begin(s.phone);await auth.check(a.token,'111111');await auth.check(a.token,'222222');const now=t.generate();const done=await auth.check(a.token,now);assert.equal(done.stage,'complete');
+ await pg.query('DELETE FROM portal.auth_limits');const a=await auth.begin(s.phone);await auth.check(a.token,'222222');await auth.selectChannel(a.token,'sms');await auth.check(a.token,'111111');const now=t.generate();const done=await auth.check(a.token,now);assert.equal(done.stage,'complete');
  assert.equal((await auth.stepUpStart(done.token)).stage,'totp');assert.equal(await auth.stepUpCheck(done.token,now),null);
 });
 test('member import: preview reports row errors, commit is atomic, single use and admin-only',async()=>{
@@ -114,7 +114,7 @@ test('sessions can be listed by owner only and revoked by public id',async()=>{
 });
 test('per-address and daily delivery budgets stop OTP abuse without revealing it',async()=>{
  await pg.query('DELETE FROM portal.auth_limits');for(let i=0;i<10;i++)assert((await auth.begin('+96655000'+String(1000+i),{ip:'203.0.113.9'})).ok);assert.equal((await auth.begin('+966550002000',{ip:'203.0.113.9'})).ok,false);
- await pg.query('DELETE FROM portal.auth_limits');const {createAuth}=await import('../src/server/auth.mjs');const capped=createAuth({db:w.db,provider:w.provider,key:w.key,smsDailyLimit:1});await capped.begin(other.phone);const n=w.provider.sent.length;assert((await capped.begin(board.phone)).ok);assert.equal(w.provider.sent.length,n);
+ await pg.query('DELETE FROM portal.auth_limits');const {createAuth}=await import('../src/server/auth.mjs');const capped=createAuth({db:w.db,provider:w.provider,key:w.key,emailDailyLimit:1});await capped.begin(other.phone);const n=w.provider.sent.length;assert((await capped.begin(board.phone)).ok);assert.equal(w.provider.sent.length,n);
 });
 test('exhausted attempts raise an auditable security alert',async()=>{
  await pg.query('DELETE FROM portal.auth_limits');const a=await auth.begin(other.phone);for(let i=0;i<5;i++)await auth.check(a.token,'000000');assert.equal((await pg.query("SELECT 1 FROM portal.audit_events WHERE action='login.locked' AND actor_id=$1",[other.id])).rows.length,1);assert(w.events.some(e=>e[0]==='auth.flow_locked'));

@@ -6,15 +6,26 @@ import {testDb} from './helpers/db.mjs';
 import {createAuth,hash} from '../src/server/auth.mjs';
 import {castVote,listPolls,pollDetail} from '../src/server/voting.mjs';
 const env=await testDb(),{pg,db}=env;
-const fake={sent:[],codes:new Map(),async send(kind,to){const sid=kind+'-'+this.sent.length;this.sent.push({kind,to,sid});this.codes.set(sid,kind==='phone'?'111111':'222222');return sid;},async check(kind,sid,code){if(this.codes.get(sid)!==code)return false;this.codes.delete(sid);return true;}};
-const auth=createAuth({db,provider:fake,key:randomBytes(32)});
+const fake={sent:[],codes:new Map(),async send(kind,to,channel){const sid=kind+'-'+this.sent.length;this.sent.push({kind,to,sid,channel});this.codes.set(sid,kind==='phone'?'111111':'222222');return sid;},async check(kind,sid,code){if(this.codes.get(sid)!==code)return false;this.codes.delete(sid);return true;}};
+const auth=createAuth({db,provider:fake,key:randomBytes(32),phoneChannels:['sms','whatsapp']});
 const create=async(no,board=false,admin=false)=>{const phone='+9665000000'+no,email='m'+no+'@example.invalid';const m=(await pg.query('INSERT INTO portal.members(member_no,name,phone,email,is_board,is_admin) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[no,'Synthetic '+no,phone,email,board,admin])).rows[0];return {...m,phone,email};};
 const member=await create('01'),board=await create('02',true),admin=await create('03',true,true),disabled=await create('04');
 await pg.query("UPDATE portal.members SET status='disabled' WHERE id=$1",[disabled.id]);
-const login=async m=>{const a=await auth.begin(m.phone);assert(a.ok);assert.equal((await auth.check(a.token,'111111')).stage,'email');return auth.check(a.token,'222222');};
+const login=async m=>{const a=await auth.begin(m.phone);assert(a.ok);assert.equal((await auth.check(a.token,'222222')).stage,'channel');assert.equal((await auth.selectChannel(a.token,'sms')).stage,'phone');return auth.check(a.token,'111111');};
 let userSession,boardSession,adminSession;
 test('invite-only, no session for unknown or disabled account',async()=>{const n=fake.sent.length;for(const phone of ['+966599999999',disabled.phone]){const a=await auth.begin(phone);assert(a.ok);assert.equal(await auth.check(a.token,'111111'),null);assert.equal(await auth.member(a.token),null);}assert.equal(fake.sent.length,n);});
-test('phone alone cannot authenticate; email required; SID and replay isolated',async()=>{const a=await auth.begin(member.phone);assert(a.ok);assert.equal(await auth.member(a.token),null);assert.equal(await auth.check(a.token,'222222'),null);assert.equal((await auth.check(a.token,'111111')).stage,'email');assert.equal(await auth.member(a.token),null);assert.equal(fake.sent.at(-1).to,member.email);assert.equal(await auth.check(a.token,'111111'),null);const r=await auth.check(a.token,'222222');assert.equal(r.stage,'complete');userSession=r.token;assert.equal((await auth.member(userSession)).id,member.id);assert.equal(await auth.check(a.token,'222222'),null);});
+test('email first, explicit phone channel, both proofs required and replay isolated',async()=>{
+ const a=await auth.begin(member.phone);assert(a.ok);assert.equal(a.stage,'email');assert.equal(fake.sent.at(-1).to,member.email);
+ assert.equal(await auth.selectChannel(a.token,'sms'),null);assert.equal(await auth.member(a.token),null);
+ assert.equal(await auth.check(a.token,'111111'),null);assert.equal((await auth.check(a.token,'222222')).stage,'channel');
+ assert.equal(await auth.stage(a.token),'channel');assert.equal(await auth.member(a.token),null);
+ assert.equal(await auth.check(a.token,'111111'),null);assert.equal(await auth.selectChannel(a.token,'email'),null);
+ const before=fake.sent.length;assert.equal((await auth.selectChannel(a.token,'whatsapp')).stage,'phone');
+ assert.equal(fake.sent.at(-1).to,member.phone);assert.equal(fake.sent.at(-1).channel,'whatsapp');
+ assert.equal(await auth.selectChannel(a.token,'sms'),null);assert.equal(fake.sent.length,before+1);
+ assert.equal(await auth.check(a.token,'222222'),null);const r=await auth.check(a.token,'111111');assert.equal(r.stage,'complete');userSession=r.token;
+ assert.equal((await auth.member(userSession)).id,member.id);assert.equal(await auth.check(a.token,'111111'),null);
+});
 test('board and admin authenticate with actual live roles',async()=>{boardSession=(await login(board)).token;adminSession=(await login(admin)).token;assert((await auth.member(boardSession)).isBoard);assert(!(await auth.member(boardSession)).isAdmin);assert((await auth.member(adminSession)).isAdmin);});
 test('scope, snapshot, single ballot, cross-option rejection, RLS and append-only vote',async()=>{
  const p=(await pg.query("INSERT INTO portal.polls(title,kind,audience,opens_at,closes_at,created_by) VALUES('board','survey','board',now()-interval '1 minute',now()+interval '1 hour',$1) RETURNING id",[admin.id])).rows[0].id;
@@ -38,7 +49,7 @@ test('scope, snapshot, single ballot, cross-option rejection, RLS and append-onl
 });
 test('personal share RLS, admin read all',async()=>{for(const m of [member,board])await pg.query("INSERT INTO portal.share_entries(member_id,quantity_delta,amount_sar,effective_at,reason,reference,actor_id) VALUES($1,10,100,now(),'test','fixture',$2)",[m.id,admin.id]);const own=await auth.withMember(userSession,c=>c.query('SELECT member_id FROM share_entries'));assert.deepEqual(own.rows.map(x=>x.member_id),[member.id]);const all=await auth.withMember(adminSession,c=>c.query('SELECT member_id FROM share_entries'));assert.equal(all.rows.length,2);});
 test('TOTP enrollment binds to authenticated fresh session; activation revokes all sessions, subsequent login needs TOTP',async()=>{assert.equal(await auth.enroll('bad'),null);const e=await auth.enroll(userSession);assert(e.uri.startsWith('otpauth://'));const totp=new TOTP({secret:Secret.fromBase32(e.secret),digits:6,period:30,algorithm:'SHA1'});assert.equal(await auth.confirmEnrollment(userSession,'not-code'),null);const now=Date.now();const code=totp.generate({timestamp:now-30000});assert((await auth.confirmEnrollment(userSession,code)).ok);assert.equal(await auth.member(userSession),null);const next=await login(member);assert.equal(next.stage,'totp');const f=(await pg.query("SELECT token_hash FROM portal.login_flows WHERE member_id=$1 AND stage='totp'",[member.id])).rows[0];assert(f); // login helper intentionally does not return the flow token; verify with fresh flow below.
- const start=await auth.begin(member.phone);assert(start.ok);await auth.check(start.token,'111111');assert.equal((await auth.check(start.token,'222222')).stage,'totp');assert.equal(await auth.member(start.token),null);assert.equal(await auth.check(start.token,code),null);const valid=totp.generate({timestamp:Date.now()});const done=await auth.check(start.token,valid);assert.equal(done.stage,'complete');assert((await auth.member(done.token)).totpEnabled);userSession=done.token;
+ const start=await auth.begin(member.phone);assert(start.ok);await auth.check(start.token,'222222');await auth.selectChannel(start.token,'sms');assert.equal((await auth.check(start.token,'111111')).stage,'totp');assert.equal(await auth.member(start.token),null);assert.equal(await auth.check(start.token,code),null);const valid=totp.generate({timestamp:Date.now()});const done=await auth.check(start.token,valid);assert.equal(done.stage,'complete');assert((await auth.member(done.token)).totpEnabled);userSession=done.token;
 });
 test('disabled account invalidates a valid session',async()=>{await pg.query("UPDATE portal.members SET status='disabled' WHERE id=$1",[member.id]);assert.equal(await auth.member(userSession),null);});
 test('attempt limits, flow expiry, provider failure fail closed',async()=>{

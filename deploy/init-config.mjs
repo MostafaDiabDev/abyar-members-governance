@@ -25,7 +25,7 @@ export function initConfig(host,dir=path.join(root,'config'),stage='staging'){
   mkdirSync(path.join(dir,'tls'),{mode:0o700});
   env('edge.env',{ABYAR_HOST:host});
   env('db.env',{POSTGRES_USER:'postgres',POSTGRES_DB:'abyar',POSTGRES_PASSWORD:superpass,ABYAR_OWNER_PASSWORD:owner,ABYAR_APP_PASSWORD:app,ABYAR_WORKER_PASSWORD:worker});
-  env('web.env',{...shared,DATABASE_URL:url('abyar_app',app),TOTP_ENCRYPTION_KEY:totp,TWILIO_API_KEY:'',TWILIO_API_SECRET:'',TWILIO_PHONE_VERIFY_SERVICE_SID:'',TWILIO_EMAIL_VERIFY_SERVICE_SID:'',PHONE_CHANNEL:'sms',WHATSAPP_APPROVED:'false',SMS_DAILY_LIMIT:'200',TRUSTED_PROXY_HOPS:'1',FILE_STORAGE_BACKEND:'local',FILE_STORAGE_DIR:'/data/files',FILE_ENCRYPTION_KEY:file,CLAMAV_HOST:'clamav',CLAMAV_PORT:'3310'});
+  env('web.env',{...shared,DATABASE_URL:url('abyar_app',app),TOTP_ENCRYPTION_KEY:totp,TWILIO_API_KEY:'',TWILIO_API_SECRET:'',TWILIO_PHONE_VERIFY_SERVICE_SID:'',TWILIO_EMAIL_VERIFY_SERVICE_SID:'',PHONE_CHANNEL:'sms',WHATSAPP_APPROVED:'false',SMS_DAILY_LIMIT:'200',EMAIL_DAILY_LIMIT:'200',TRUSTED_PROXY_HOPS:'1',FILE_STORAGE_BACKEND:'local',FILE_STORAGE_DIR:'/data/files',FILE_ENCRYPTION_KEY:file,CLAMAV_HOST:'clamav',CLAMAV_PORT:'3310'});
   env('worker.env',{...shared,WORKER_DATABASE_URL:url('abyar_worker',worker),SMTP_APPROVED:'false',SMTP_HOST:'',SMTP_PORT:'587',SMTP_FROM:'',SMTP_USER:'',SMTP_PASSWORD:'',WORKER_HEARTBEAT_FILE:'/tmp/abyar-worker-heartbeat'});
   const ownerUrl=url('abyar_owner',owner);
   env('owner.env',{...shared,MIGRATION_DATABASE_URL:ownerUrl,BACKUP_DATABASE_URL:ownerUrl,TOTP_ENCRYPTION_KEY:totp,FILE_STORAGE_BACKEND:'local',FILE_STORAGE_DIR:'/data/files',FILE_ENCRYPTION_KEY:file,BACKUP_KEY_FILE:'/run/abyar-backup/key',MAINTENANCE_CONFIRMED:'false'});

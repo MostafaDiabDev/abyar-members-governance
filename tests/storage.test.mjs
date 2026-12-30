@@ -38,7 +38,7 @@ test('keyring config fails closed on missing active, conflicting or reused keys 
  assert.throws(()=>filesConfig({FILE_STORAGE_DIR:'/tmp/x',FILE_ENCRYPTION_KEY:b64(old)},ring));
  assert.throws(()=>filesConfig({FILE_STORAGE_BACKEND:'s3',FILE_ENCRYPTION_KEY:b64(randomBytes(32)),FILE_S3_BUCKET:'private-bucket',FILE_S3_REGION:'test',FILE_S3_ENDPOINT:'http://example.invalid'}));
  const env={TOTP_ENCRYPTION_KEY:b64(old),TWILIO_API_KEY:'x',TWILIO_API_SECRET:'y',TWILIO_PHONE_VERIFY_SERVICE_SID:'a',TWILIO_EMAIL_VERIFY_SERVICE_SID:'b'};
- assert.throws(()=>config({...env,PHONE_CHANNEL:'whatsapp'}));assert.equal(config({...env,PHONE_CHANNEL:'whatsapp',WHATSAPP_APPROVED:'true'}).channel,'whatsapp');
+ assert.throws(()=>config({...env,PHONE_CHANNEL:'whatsapp'}));assert.equal(config({...env,PHONE_CHANNEL:'whatsapp',WHATSAPP_APPROVED:'true'}).channel,'whatsapp');assert.deepEqual(config(env).phoneChannels,['sms']);assert.deepEqual(config({...env,WHATSAPP_APPROVED:'true'}).phoneChannels,['sms','whatsapp']);
  assert.equal(config({...env,FILE_STORAGE_BACKEND:'local'}).files,null);
 });
 class FakeS3{

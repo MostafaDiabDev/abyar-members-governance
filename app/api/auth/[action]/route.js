@@ -13,7 +13,8 @@ export async function GET(req,{params}){
   const {cfg,auth}=runtime(), names=cookieNames(cfg.secure);
   const member=await auth.member(req.cookies.get(names.session)?.value);
   if(member)return json({stage:'complete'});
-  return json({stage:await auth.stage(req.cookies.get(names.flow)?.value)||'start'});
+  const stage=await auth.stage(req.cookies.get(names.flow)?.value)||'start';
+  return json({stage,...(stage==='channel'?{channels:cfg.phoneChannels}:{})});
  }catch{return json({error:'الخدمة غير متاحة حالياً.'},503);}
 }
 export async function POST(req,{params}){
@@ -30,11 +31,12 @@ export async function POST(req,{params}){
   if(action==='start'){
    const r=await auth.begin(body.phone,{ip});if(!r.ok)return invalid();
    if(flow)await auth.cancelFlow(flow);
-   const res=json({stage:'phone'});set(res,names.flow,r.token,600);return res;
+   const res=json({stage:r.stage});set(res,names.flow,r.token,600);return res;
   }
+  if(action==='channel'){const r=await auth.selectChannel(flow,body.channel,{ip});return r?json(r):invalid();}
   if(action==='check'){
    const r=await auth.check(flow,body.code,{ip,device:req.headers.get('user-agent')});if(!r)return invalid();
-   const res=json({stage:r.stage});
+   const res=json({stage:r.stage,...(r.stage==='channel'?{channels:cfg.phoneChannels}:{})});
    if(r.token){await auth.logout(session);set(res,names.flow,'',0);set(res,names.session,r.token,28800);}
    return res;
   }
