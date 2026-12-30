@@ -100,7 +100,7 @@ test('news and support: audience, immutability after publication, private thread
 test('worker: closes due polls, reminds once, cleans up, reads no table; outbox retries without losing or duplicating',async()=>{
  await assert.rejects(w.worker.query('SELECT * FROM portal.members'));await assert.rejects(w.worker.query('SELECT portal.publish_poll($1)',[admin.id]));await assert.rejects(raw(admin,'SELECT run_maintenance()'));
  const p=await make();await act(admin,'polls.publish',{id:p});await expire(p);const {id}=await act(admin,'meetings.save',{...mtg,startsAt:at(600),endsAt:at(660)});await act(admin,'meetings.schedule',{id});
- await pg.query("INSERT INTO portal.login_flows(token_hash,stage,expires_at) VALUES('old','phone',now()-interval '3 days')");const cycle=t=>runCycle({query:(q,x)=>w.worker.query(q,x),transport:t,origin:'https://example.invalid'});
+ await pg.query("INSERT INTO portal.login_flows(token_hash,stage,expires_at) VALUES('old','email',now()-interval '3 days')");const cycle=t=>runCycle({query:(q,x)=>w.worker.query(q,x),transport:t,origin:'https://example.invalid'});
  const r=await cycle();assert(r.polls_closed>=1&&r.reminders>=1&&r.flows>=1);assert.equal((await cycle()).reminders,0);
  let calls=[];const flaky={send:async m=>{calls.push(m);if(calls.length===1)throw Error('down');return true;}};
  await act(member,'notifications.preferences',{emailEnabled:true});await act(admin,'support.reply',{id:(await act(member,'support.create',{kind:'data',subject:'سؤال سري',body:'محتوى سري'})).id,body:'رد'});assert.equal((await cycle(flaky)).sent,0,'disabled until approved');

@@ -12,6 +12,7 @@
     "start": "next start",
     "test": "node --test tests/*.test.mjs",
     "test:pg": "node scripts/pg-test.mjs node --test tests/*.test.mjs",
+    "test:auth:http": "node scripts/pg-test.mjs node tests/e2e/auth-http.mjs",
     "test:e2e": "node scripts/pg-test.mjs node tests/e2e/run.mjs",
     "test:e2e:flows": "E2E_PART=flows node scripts/pg-test.mjs node tests/e2e/run.mjs",
     "test:e2e:pages": "E2E_PART=pages node scripts/pg-test.mjs node tests/e2e/run.mjs",

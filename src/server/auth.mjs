@@ -47,8 +47,8 @@ export function deviceLabel(ua){
  return [browser,os].filter(Boolean).join(' · ')||null;
 }
 // defer: how OTP delivery is run after the flow is committed. The web runtime passes Next's after(), so that the response
-// time of a registered and an unregistered number is the same. Default awaits (tests, scripts).
-export function createAuth({db,provider,key,defer=fn=>fn(),log=()=>{},smsDailyLimit=200}){
+// initial response does not wait for a provider call. Default awaits (tests, scripts).
+export function createAuth({db,provider,key,defer=fn=>fn(),log=()=>{},smsDailyLimit=200,emailDailyLimit=200,phoneChannels=['sms']}){
  return {
   async begin(input,{ip}={}){
    const phone=normalizePhone(input);
@@ -58,29 +58,53 @@ export function createAuth({db,provider,key,defer=fn=>fn(),log=()=>{},smsDailyLi
     if(ip&&!await limit(c,'ip:start:'+hash(ip),600,10)){log('auth.ip_limited',{stage:'start'});return {ok:false};}
     // Global budget prevents pumping; per phone budget prevents targeted spam. Add trusted ingress IP throttling before go-live.
     if(!await limit(c,'global:start',60,30)||!await limit(c,'phone:'+hash(phone),600,3)){log('auth.start_limited');return {ok:false};}
-    const m=await first(c,"SELECT id,phone,auth_version FROM members WHERE phone=$1 AND status='active' FOR NO KEY UPDATE",[phone]);
+    const m=await first(c,"SELECT id,email,auth_version FROM members WHERE phone=$1 AND status='active' FOR NO KEY UPDATE",[phone]);
     const token=freshToken();
     if(m){
      await c.query("UPDATE login_flows SET stage='locked' WHERE member_id=$1 AND stage IN ('phone','email','totp')",[m.id]);
-     if(await limit(c,'global:sms-day',86400,smsDailyLimit))delivery=m.phone;else log('auth.sms_budget_exhausted');
+     if(await limit(c,'global:login-email-day',86400,emailDailyLimit))delivery=m.email;else log('auth.email_budget_exhausted');
     }
     // Unknown member and delivery failure receive the same public response as valid member.
-    await c.query("INSERT INTO login_flows(token_hash,member_id,auth_version,stage,expires_at) VALUES($1,$2,$3,'phone',now()+interval '10 minutes')",[hash(token),m?.id??null,m?.auth_version??null]);
-    return {ok:true,token,stage:'phone'};
+    await c.query("INSERT INTO login_flows(token_hash,member_id,auth_version,stage,expires_at) VALUES($1,$2,$3,'email',now()+interval '10 minutes')",[hash(token),m?.id??null,m?.auth_version??null]);
+    return {ok:true,token,stage:'email'};
    });
    if(delivery)await defer(async()=>{
-    const sid=await safe(()=>provider.send('phone',delivery));
-    if(!sid){log('auth.delivery_failed',{channel:'phone'});return;}
-    await db.tx(c=>c.query("UPDATE login_flows SET phone_sid=$2 WHERE token_hash=$1 AND stage='phone' AND phone_sid IS NULL",[hash(result.token),sid]));
+    const sid=await safe(()=>provider.send('email',delivery));
+    if(!sid){log('auth.delivery_failed',{channel:'email'});return;}
+    await db.tx(c=>c.query("UPDATE login_flows SET email_sid=$2 WHERE token_hash=$1 AND stage='email' AND email_sid IS NULL",[hash(result.token),sid]));
    });
    return result;
   },
   async stage(token){
    if(!validToken(token))return null;
    return db.tx(async c=>{
-    const f=await first(c,"SELECT f.stage FROM login_flows f LEFT JOIN members m ON m.id=f.member_id WHERE f.token_hash=$1 AND f.expires_at>now() AND f.stage IN ('phone','email','totp') AND (f.member_id IS NULL OR (m.status='active' AND m.auth_version=f.auth_version))",[hash(token)]);
-    return f?.stage??null;
+    const f=await first(c,"SELECT f.stage,f.phone_channel FROM login_flows f LEFT JOIN members m ON m.id=f.member_id WHERE f.token_hash=$1 AND f.expires_at>now() AND f.stage IN ('phone','email','totp') AND (f.member_id IS NULL OR (m.status='active' AND m.auth_version=f.auth_version))",[hash(token)]);
+    return f?.stage==='phone'&&!f.phone_channel?'channel':f?.stage??null;
    });
+  },
+  // Reserve the chosen channel and shared phone budget before any external call.
+  // No channel switch, automatic fallback or second delivery within the same flow.
+  async selectChannel(token,channel,{ip}={}){
+   if(!validToken(token)||!['sms','whatsapp'].includes(channel)||!phoneChannels.includes(channel))return null;
+   const delivery=await db.tx(async c=>{
+    if(ip&&!await limit(c,'ip:channel:'+hash(ip),600,10))return null;
+    if(!await limit(c,'global:channel',60,30))return null;
+    const hint=await first(c,'SELECT member_id FROM login_flows WHERE token_hash=$1',[hash(token)]);
+    if(!hint?.member_id)return null;
+    const m=await first(c,'SELECT id,phone,status,auth_version FROM members WHERE id=$1 FOR NO KEY UPDATE',[hint.member_id]);
+    const f=await first(c,"SELECT * FROM login_flows WHERE token_hash=$1 AND expires_at>now() FOR UPDATE",[hash(token)]);
+    if(!m||m.status!=='active'||!f||f.auth_version!==m.auth_version||f.stage!=='phone'||!f.email_sid||f.phone_channel||f.phone_sid)return null;
+    if(!await limit(c,'global:sms-day',86400,smsDailyLimit)){log('auth.sms_budget_exhausted');return null;}
+    await c.query('UPDATE login_flows SET phone_channel=$2 WHERE token_hash=$1',[f.token_hash,channel]);
+    return {phone:m.phone,hash:f.token_hash};
+   });
+   if(!delivery)return null;
+   await defer(async()=>{
+    const sid=await safe(()=>provider.send('phone',delivery.phone,channel));
+    if(!sid){log('auth.delivery_failed',{channel});return;}
+    await db.tx(c=>c.query("UPDATE login_flows SET phone_sid=$2 WHERE token_hash=$1 AND stage='phone' AND phone_channel=$3 AND phone_sid IS NULL AND expires_at>now()",[delivery.hash,sid,channel]));
+   });
+   return {stage:'phone'};
   },
   async check(token,code,{ip,device}={}){
    if(!validToken(token)||typeof code!=='string'||!/^\d{6}$/.test(code))return null;
@@ -91,21 +115,19 @@ export function createAuth({db,provider,key,defer=fn=>fn(),log=()=>{},smsDailyLi
     if(!hint)return null;
     const m=hint.member_id?await first(c,"SELECT * FROM members WHERE id=$1 FOR NO KEY UPDATE",[hint.member_id]):null;
     const f=await first(c,"SELECT * FROM login_flows WHERE token_hash=$1 AND expires_at>now() FOR UPDATE",[hash(token)]);
-    if(!f||!['phone','email','totp'].includes(f.stage)||f.attempts>=5)return null;
+    if(!f||!['phone','email','totp'].includes(f.stage)||f.attempts>=5||(f.stage==='phone'&&!f.phone_channel))return null;
     const tries=f.attempts+1;
     await c.query("UPDATE login_flows SET attempts=$2,stage=CASE WHEN $2>=5 THEN 'locked' ELSE stage END WHERE token_hash=$1",[f.token_hash,tries]);
 const failed=async()=>{if(tries>=5){log('auth.flow_locked',{member:m?.id??null,stage:f.stage});if(m)await audit(c,m.id,'login.locked');}return null;};
     if(!m||m.status!=='active'||m.auth_version!==f.auth_version)return null;
-    if(f.stage==='phone'){
-     if(!f.phone_sid||!await safe(()=>provider.check('phone',f.phone_sid,code)))return failed();
-     const sid=await safe(()=>provider.send('email',m.email));
-     if(!sid){log('auth.delivery_failed',{channel:'email'});await c.query("UPDATE login_flows SET stage='locked' WHERE token_hash=$1",[f.token_hash]);return null;}
-     await c.query("UPDATE login_flows SET stage='email',email_sid=$2,attempts=0 WHERE token_hash=$1",[f.token_hash,sid]);
-     await audit(c,m.id,'login.phone_verified');return {stage:'email'};
-    }
     if(f.stage==='email'){
      if(!f.email_sid||!await safe(()=>provider.check('email',f.email_sid,code)))return failed();
-     await audit(c,m.id,'login.email_verified');
+     await c.query("UPDATE login_flows SET stage='phone',attempts=0 WHERE token_hash=$1",[f.token_hash]);
+     await audit(c,m.id,'login.email_verified');return {stage:'channel'};
+    }
+    if(f.stage==='phone'){
+     if(!f.phone_channel||!phoneChannels.includes(f.phone_channel)||!f.phone_sid||!await safe(()=>provider.check('phone',f.phone_sid,code)))return failed();
+     await audit(c,m.id,'login.phone_verified');
      if(m.totp_secret){await c.query("UPDATE login_flows SET stage='totp',attempts=0 WHERE token_hash=$1",[f.token_hash]);return {stage:'totp'};}
      return finish(c,f,m,false,device);
     }

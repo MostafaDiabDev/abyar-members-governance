@@ -33,7 +33,7 @@ export async function world(){
  const env=await testDb(),provider=fakeProvider(),key=randomBytes(32),events=[],log=(e,d)=>events.push([e,d]),auth=createAuth({db:env.db,provider,key,log});
  const deps={provider,log};let n=0;
  const add=async(name,board=false,admin=false)=>{const no=String(++n).padStart(3,'0'),phone='+9665000001'+no.slice(1),email=`w${no}@example.invalid`;const r=(await env.pg.query('INSERT INTO portal.members(member_no,name,phone,email,is_board,is_admin) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',['T'+no,name,phone,email,board,admin])).rows[0];return {id:r.id,no:'T'+no,name,phone,email};};
- const login=async m=>{await env.pg.query("DELETE FROM portal.auth_limits");const a=await auth.begin(m.phone);await auth.check(a.token,'111111');const r=await auth.check(a.token,'222222');m.token=r.token;return m;};
+ const login=async m=>{await env.pg.query("DELETE FROM portal.auth_limits");const a=await auth.begin(m.phone);await auth.check(a.token,'222222');await auth.selectChannel(a.token,'sms');const r=await auth.check(a.token,'111111');m.token=r.token;return m;};
  const people={admin:await add('مدير تجريبي',true,true),board:await add('عضو مجلس تجريبي',true),board2:await add('عضو مجلس ثان',true),member:await add('عضو تجريبي'),other:await add('عضو آخر')};
  for(const p of Object.values(people))await login(p);
  const act=(who,name,body={})=>runAction(auth,who.token,name,body,deps);

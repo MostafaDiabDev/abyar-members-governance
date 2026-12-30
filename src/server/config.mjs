@@ -33,5 +33,5 @@ export function config(env=process.env) {
  if(live && !staging && (env.PRODUCTION_APPROVED!=='true' || origin.protocol!=='https:')) throw Error('production approval and HTTPS required');
  const key=configuredKeyring(env,'TOTP');
  if(!env.TWILIO_API_KEY || !env.TWILIO_API_SECRET || !env.TWILIO_PHONE_VERIFY_SERVICE_SID || !env.TWILIO_EMAIL_VERIFY_SERVICE_SID || env.TWILIO_PHONE_VERIFY_SERVICE_SID===env.TWILIO_EMAIL_VERIFY_SERVICE_SID) throw Error('separate Verify services required');
- return {origin:origin.origin,staging,proxyHops:int(env.TRUSTED_PROXY_HOPS,0,0,5),smsDailyLimit:int(env.SMS_DAILY_LIMIT,200,1,100000),files:filesConfig(env,key),secure:origin.protocol==='https:',channel,key,apiKey:env.TWILIO_API_KEY,apiSecret:env.TWILIO_API_SECRET,phoneService:env.TWILIO_PHONE_VERIFY_SERVICE_SID,emailService:env.TWILIO_EMAIL_VERIFY_SERVICE_SID};
+ return {origin:origin.origin,staging,proxyHops:int(env.TRUSTED_PROXY_HOPS,0,0,5),smsDailyLimit:int(env.SMS_DAILY_LIMIT,200,1,100000),emailDailyLimit:int(env.EMAIL_DAILY_LIMIT,200,1,100000),files:filesConfig(env,key),secure:origin.protocol==='https:',channel,phoneChannels:env.WHATSAPP_APPROVED==='true'?['sms','whatsapp']:['sms'],key,apiKey:env.TWILIO_API_KEY,apiSecret:env.TWILIO_API_SECRET,phoneService:env.TWILIO_PHONE_VERIFY_SERVICE_SID,emailService:env.TWILIO_EMAIL_VERIFY_SERVICE_SID};
 }

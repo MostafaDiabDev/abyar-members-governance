@@ -16,3 +16,12 @@ test('normalize and reject phone formats',()=>{assert.equal(normalizePhone('٠٥
 test('RFC 6238 six digit truncation, replay refusal and encrypted binding',()=>{const secret='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',key=randomBytes(32);assert.equal(validateTotp(secret,'287082',null,59000),1);assert.equal(validateTotp(secret,'287082',1,59000),null);const enc=encryptSecret(secret,key,'m');assert(!enc.includes(secret));assert.equal(decryptSecret(enc,key,'m'),secret);assert.throws(()=>decryptSecret(enc,key,'other'));});
 test('production config fails closed and requires separate services',()=>{const env={NODE_ENV:'production',APP_ORIGIN:'https://example.invalid',TOTP_ENCRYPTION_KEY:randomBytes(32).toString('base64'),TWILIO_API_KEY:'x',TWILIO_API_SECRET:'y',TWILIO_PHONE_VERIFY_SERVICE_SID:'a',TWILIO_EMAIL_VERIFY_SERVICE_SID:'b'};assert.throws(()=>config(env));assert.throws(()=>config({...env,PRODUCTION_APPROVED:'true',TWILIO_EMAIL_VERIFY_SERVICE_SID:'a'}));assert(config({...env,PRODUCTION_APPROVED:'true'}).secure)});
 test('provider uses correct SID and rejects wrong response SID',async()=>{const requests=[];const sid='VE'+'a'.repeat(32);const p=verifyProvider({apiKey:'x',apiSecret:'y',phoneService:'phone',emailService:'mail',channel:'sms'},async(url,opt)=>{requests.push([url,opt.body]);return {ok:true,json:async()=>({status:url.endsWith('VerificationCheck')?'approved':'pending',sid})}});assert.equal(await p.send('phone','+966500000000'),sid);assert.equal(requests[0][1].get('Channel'),'sms');assert.equal(await p.send('email','test@example.invalid'),sid);assert.equal(requests[1][1].get('Channel'),'email');assert(await p.check('email',sid,'123456'));assert(!await p.check('email','VE'+'b'.repeat(32),'123456'));assert(requests[2][0].includes('/mail/'));});
+test('phone adapter only sends an explicitly allowed channel',async()=>{
+ const requests=[],sid='VE'+'a'.repeat(32);
+ const cfg={apiKey:'x',apiSecret:'y',phoneService:'phone',emailService:'mail',channel:'sms',phoneChannels:['sms']};
+ const stub=async(url,opt)=>{requests.push([url,opt.body]);return {ok:true,json:async()=>({status:'pending',sid})};};
+ assert.equal(await verifyProvider(cfg,stub).send('phone','+966500000000','whatsapp'),null);
+ assert.equal(requests.length,0);
+ assert.equal(await verifyProvider({...cfg,phoneChannels:['sms','whatsapp']},stub).send('phone','+966500000000','whatsapp'),sid);
+ assert.equal(requests[0][1].get('Channel'),'whatsapp');
+});

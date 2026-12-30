@@ -6,10 +6,10 @@ const as=async(who,opt={})=>{const c=await browser.newContext({viewport:{width:1
 const open=async(c,path)=>{const p=await c.newPage();await p.goto(url+path);await p.waitForLoadState('networkidle');return p;};
 const api=(who,path,body,headers={})=>fetch(url+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:url,Cookie:'abyar-session='+who.token,...headers},body:JSON.stringify(body)});
 const toast=p=>p.locator('.toast').waitFor();
-test('login: wrong code, phone alone gives nothing, both channels give a session, logout ends it',only('flows'),async()=>{
- await w.pg.query('DELETE FROM portal.auth_limits');const c=await as(null),p=await open(c,'/login');await p.getByLabel('رقم الجوال').fill(w.board2.phone);await p.keyboard.press('Enter');await p.getByText('التحقق من الجوال').waitFor();
- await p.getByLabel('رمز التحقق').fill('999999');await p.getByRole('button',{name:'متابعة'}).click();await p.getByRole('alert').filter({hasText:'تعذر'}).waitFor();await p.getByLabel('رمز التحقق').fill('111111');await p.getByRole('button',{name:'متابعة'}).click();await p.getByText('التحقق من البريد').waitFor();
- const q=await c.newPage();await q.goto(url+'/dashboard');assert.match(q.url(),/login/);await q.close();await p.getByLabel('رمز التحقق').fill('222222');await p.getByRole('button',{name:'متابعة'}).click();await p.waitForURL('**/dashboard');
+test('login: email first, explicit SMS choice, no partial session, logout ends it',only('flows'),async()=>{
+ await w.pg.query('DELETE FROM portal.auth_limits');const c=await as(null),p=await open(c,'/login');await p.getByLabel('رقم الجوال').fill(w.board2.phone);await p.keyboard.press('Enter');await p.getByText('التحقق من البريد').waitFor();
+ await p.getByLabel('رمز التحقق').fill('999999');await p.getByRole('button',{name:'متابعة'}).click();await p.getByRole('alert').filter({hasText:'تعذر'}).waitFor();await p.getByLabel('رمز التحقق').fill('222222');await p.getByRole('button',{name:'متابعة'}).click();await p.getByText('اختيار طريقة التحقق').waitFor();await p.reload();const whatsapp=process.env.E2E_WHATSAPP_APPROVED==='true';await p.getByLabel('طريقة إرسال الرمز').selectOption(whatsapp?'whatsapp':'sms');if(!whatsapp)await p.getByText('واتساب غير متاح حالياً.').waitFor();await p.getByRole('button',{name:'إرسال الرمز'}).click();await p.getByText('التحقق من الجوال').waitFor();
+ const q=await c.newPage();await q.goto(url+'/dashboard');assert.match(q.url(),/login/);await q.close();await p.getByLabel('رمز التحقق').fill('111111');await p.getByRole('button',{name:'متابعة'}).click();await p.waitForURL('**/dashboard');
  const k=(await c.cookies()).find(x=>x.name==='abyar-session');assert(k.httpOnly&&k.sameSite==='Strict');await p.getByRole('button',{name:'تسجيل الخروج'}).click();await p.waitForURL('**/login');await p.goto(url+'/dashboard');assert.match(p.url(),/login/);await c.close();
 });
 test('direct requests: role, origin, IDOR, headers',only('flows'),async()=>{

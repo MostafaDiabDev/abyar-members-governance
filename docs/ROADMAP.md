@@ -4,7 +4,7 @@ Version 0.6.0. DONE = implemented and exercised by automated tests listed in TES
 | Work item | Status | Remaining |
 |---|---|---|
 | F01 bootstrap, documentation | DONE | — |
-| FR-A03–04 login phases, sessions, step-up, device sessions | DONE (stubbed delivery) | Live SMS/email/WhatsApp delivery test; independent review |
+| FR-A03–04 email-first login, member-selected approved mobile channel, sessions, step-up, device sessions | DONE (stubbed delivery and real PostgreSQL/HTTP; browser retest pending) | Live SMS/email/WhatsApp delivery test; independent review |
 | TOTP enrolment, login, replay, two-person reset | DONE | Scan with each real authenticator app; O04, O09, O10 |
 | FR-A01/02/05–08 members, import, contact change, suspension, board seat, administrator transfer | DONE | Notice to the *old phone* has no approved channel; old-email notice transport requires approval and live verification |
 | FR-D dashboards | DONE | Client design approval |

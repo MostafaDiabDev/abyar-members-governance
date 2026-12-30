@@ -21,7 +21,7 @@
 | Suspended member with a live session | members, e2e |
 | Duplicate and 20 parallel votes; votes racing the close; parallel publication and withdrawals | governance (real PostgreSQL) |
 | Vote after the deadline, before opening, after cancellation | integration, governance |
-| Wrong, expired, exhausted OTP; reused TOTP; phone-only session; step-up with one channel | integration, members |
+| Wrong, expired, exhausted OTP; reused TOTP; email-only or phone-only session; step-up with one channel | integration, members |
 | MFA removal, role, contact and audit tampering with direct SQL as the web login | members |
 | Download without permission, before publication, before scanning | governance, e2e |
 | Changing certified results, ledger, minutes versions, resolutions | governance |
@@ -51,3 +51,8 @@ Real SMS, email or WhatsApp delivery; real authenticator apps; real ClamAV; Dock
 - institutional.test.mjs: default closed board policy and role denial, exact money, independent nested audience, stale writes, narrowly scoped assignee status, risk/KPI validation, legacy file guard, private suggestions, search, export and immutable history, committee scope and archive. Hosting metadata refuses institutional RLS disabled/history overgrant. Upgrade regression applies 006 and repeats migrations without loss of 004/005 evidence.
 - Browser flow checks admin record and task creation, board assignee and search confidentiality, dark accessibility, print media, manifest/icons and private history exports; includes new routes in responsive/axe coverage. See HANDOFF.md for actual results.
 - PostgreSQL-only simultaneous stale institutional revisions accept only one successful writer; actual 005→006 upgrade and repeat migration preserve prior disclosures and other records. Production-plan generator tests protected config, stage/host validation and permanently false initial flags; mock ops verify mismatched stage or approval/missing evidence prevents start. Actual Compose/Caddy config validates both stages; not a live host test.
+
+## FR-A03–04 email-first regression
+Integration/login-order tests cover email-first ordering, registered destination, approved WhatsApp/SMS, channel selection before email proof, unknown/disabled members, cross-stage replay, failed delivery, limits, expiry and invalidated identities. PostgreSQL-only race checks concurrent choice is reserved once; migration upgrade locks legacy partial flows. Chromium tests cover SMS selection and reload, partial-session denial and logout. No actual provider credentials or messages.
+
+The optimized-server HTTP regression can also run without Chromium: `npm run build && npm run test:auth:http`; repeat with `E2E_WHATSAPP_APPROVED=true npm run test:auth:http` to exercise the approved-channel branch **only** in the network-stubbed test harness. This variable is not read by production runtime.

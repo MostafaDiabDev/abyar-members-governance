@@ -41,7 +41,7 @@ Private portal independent of existing public marketing website; 17 initial memb
 8. All scheduling in UTC; presentation Asia/Riyadh, Arabic dates with explicit Gregorian calendar where appropriate.
 
 ## User journeys
-**Login:** pre-provisioned contact → phone code → registered email code → if enrolled TOTP → session; otherwise no application access. Cancel/restart on expired challenge, no bypass. Authenticator enrollment starts after fresh full login → scan QR or manual key → confirm app code → revoke all sessions → next login requires all three. Loss of factor goes to verified manual recovery.
+**Login:** registered phone as identifier → registered email code → member selects SMS or approved WhatsApp → phone code → if enrolled TOTP → session; otherwise no application access. Cancel/restart on expired challenge, no bypass. Authenticator enrollment starts after fresh full login → scan QR or manual key → confirm app code → revoke all sessions → next login requires all three. Loss of factor goes to verified manual recovery.
 **Member:** dashboard → scoped poll list → detail/eligible → single choice → review/confirm → receipt/own choice. No edit vote. Meetings → agenda/invitation → RSVP → approved minutes as scoped. Portfolio → personal current and statement.
 **Manager:** manage member → verify/import preview → confirm; create draft poll → set audience/rules → preview snapshot → publish transaction → monitor → close tally → approved decision with immutable evidence. Create meeting → invitations → attendance → minute draft/version → approval poll → result/archive. Maintain holdings via append-only ledger with reference. Admin mode does not create a second identity.
 

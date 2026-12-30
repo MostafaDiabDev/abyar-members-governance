@@ -9,7 +9,7 @@ export function verifyProvider(cfg, fetcher=fetch){
   return res.json();
  }
  return {
-  async send(kind,to){const v=await request(kind,'Verifications',{To:to,Channel:kind==='phone'?cfg.channel:'email'});return v?.status==='pending'&&/^VE[a-f0-9]{32}$/i.test(v.sid)?v.sid:null;},
+  async send(kind,to,selected){const channel=kind==='phone'?(selected??cfg.channel):'email';if(kind==='phone'&&!(cfg.phoneChannels??[cfg.channel]).includes(channel))return null;const v=await request(kind,'Verifications',{To:to,Channel:channel});return v?.status==='pending'&&/^VE[a-f0-9]{32}$/i.test(v.sid)?v.sid:null;},
   async check(kind,sid,code){const v=await request(kind,'VerificationCheck',{VerificationSid:sid,Code:code});return v?.status==='approved'&&v.sid===sid;}
  };
 }
