@@ -3,9 +3,10 @@ Same-origin only. Mutations require `Origin` equal to `APP_ORIGIN` and an HttpOn
 
 | Route | Input | Result |
 |---|---|---|
-| GET /api/auth/status | cookies | `{stage: start/phone/email/totp/complete}` |
-| POST /api/auth/start | phone | `{stage:phone}` for known and unknown numbers alike |
-| POST /api/auth/check | code | next stage; session cookie only on `complete` |
+| GET /api/auth/status | cookies | `{stage: start/email/channel/phone/totp/complete}` |
+| POST /api/auth/start | phone | `{stage:email}` for known and unknown numbers alike |
+| POST /api/auth/check | code | email proof → `{stage:channel,channels:[...]}`; phone proof → TOTP or complete; session cookie only on `complete` |
+| POST /api/auth/channel | channel: sms or whatsapp | `{stage:phone}` only after verified email; one choice per challenge; unapproved WhatsApp rejected |
 | POST /api/auth/restart, logout | {} | `{stage:start}` |
 | POST /api/auth/enroll, confirm-enrollment | {}, code | QR and key; activation ends all sessions |
 | POST /api/auth/stepup, stepup-check | {}, code | `{stage: totp/phone/email/done}`; never creates a session |
@@ -28,3 +29,5 @@ Input shapes are the `input:` entry of each action. Date-times are Riyadh wall-c
 
 ## 0.6.0 additions
 Actions: `institution.space_save`, `institution.item_save`, `institution.seat_save` admin + step-up; supply id and revision together on update. `institution.task_progress` board + own task/current parent scope; 409 stale/unavailable, refresh and retry only if authorized. Exports `institution-spaces` (all), `institution-items` and `institution-history` (workspace id) are administrator-only and audited. New `/search?q=...` is authenticated, dynamic, no-store and scoped to titles. `/manifest.webmanifest` and `/icons/*.png` contain only public installation metadata/assets; never credentials or records.
+
+Login channel choices are returned only at the channel stage (including status after reload). A failed send requires a restart; no automatic fallback or alternate destination. Existing signed-in step-up and contact-change flows are unchanged.

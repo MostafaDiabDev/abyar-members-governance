@@ -54,3 +54,5 @@ The administrator has the same single ballot as any board member.
 | /search | member | no | RLS and explicit authorized link destinations; title only |
 | support.create kind=suggestion | member | no | Own private request; admin-only other requests |
 History: only administrator can read. Trigger writes history and audit; no runtime insert or mutation grant. Ordinary members cannot read institutional records. Committee tracking never alters is_board, is_admin, voter eligibility or authorization.
+
+FR-A03–04: Login channel selection is an unauthenticated auth-flow operation only (hashed flow cookie, active member, current auth_version, verified email, unexpired challenge, strict Origin and approved enum). It grants no session or role. Existing application role and RLS grants are unchanged; the existing login_flows table grants extend to the channel column.

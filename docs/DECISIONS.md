@@ -1,7 +1,7 @@
 # Decision registry
 | ID | Status | Decision/context |
 |---|---|---|
-| D01 | User-confirmed | Invite-only; phone + separate email OTP required; SMS default chosen 27 Dec. |
+| D01 | User-confirmed | Invite-only; phone + separate email OTP required; SMS default chosen 27 Dec; login ordering superseded by D37. |
 | D02 | User-confirmed | Allow optional authenticator application. Engineering interpretation: once enabled, mandatory in addition to both channels. |
 | D03 | User-confirmed | 17 initial; 5 board incl. general manager; admin has cumulative member+board rights with one vote. |
 | D04 | User-confirmed | ALL or BOARD polls, one vote per eligible member; named votes available to administration. |
@@ -69,3 +69,9 @@
 | D34 | Engineering safeguard | Admin changes need recent identity proof, optimistic revision and immutable before/after history; no hard deletion. Only the assigned board member can progress own shared task via narrow definer. Financial figures and metrics are manually recorded with reference, exact decimal checks, never derived returns or automatic payments. Private member files cannot be linked to institutional records. |
 | D35 | Engineering proposal | Title-only current-session scoped search, private ideas via support, browser print PDF (not signed), optional local dark-theme preference and icon/manifest without service worker/push/offline private data; provisional mark/colors await O07. No external AI, electronic signing, messaging or paid integration. |
 | D36 | Engineering safeguard | Separate unapproved production-plan configuration; VPS start and maintenance/upgrades require matching environment and explicit flags plus structurally complete private release evidence. No operator or business approval is inferred; no automatic production activation. |
+
+## Email-first login (30 Dec 2026)
+| ID | Status | Decision/context |
+|---|---|---|
+| D37 | User-confirmed | Email OTP first, then member chooses SMS or WhatsApp, followed by enrolled TOTP. No provider purchase, actual sends, merging or deployment without separately approved review. |
+| D38 | Engineering safeguard | Retain phone as initial identifier, send only to stored registered contacts, reserve channel once, reject unapproved WhatsApp and require restart for changing channel. Independent login email daily budget defaults to 200. Keep signed-in step-up/contact-change contracts unchanged; migration 007 locks legacy incomplete challenges but preserves sessions. |
