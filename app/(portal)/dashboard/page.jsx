@@ -1,10 +1,12 @@
 import Link from 'next/link';
-import {load} from '../../../src/server/portal.mjs';
+import {redirect} from 'next/navigation';
+import {portalSession,load} from '../../../src/server/portal.mjs';
 import {rows,one} from '../../../src/server/modules/common.mjs';
 import {PageHead,Panel,Stats,Empty,Badge,Ltr,num,date,dateTime} from '../../../src/ui/kit.jsx';
 import {ActionButton} from '../../../src/ui/forms.jsx';
 import * as L from '../../../src/domain/labels.mjs';
 export default async function Page(){
+ if((await portalSession()).member.isTechnical)redirect('/technical');
  const {member,data:d}=await load('member',async(c,m)=>{await c.query('SELECT close_due_polls()');return {
   votes:await rows(c,"SELECT p.id,p.title,p.kind,p.closes_at FROM polls p JOIN eligible_voters e ON e.poll_id=p.id AND e.member_id=$1 WHERE p.status='published' AND p.opens_at<=now() AND p.closes_at>now() AND NOT EXISTS(SELECT 1 FROM votes v WHERE v.poll_id=p.id AND v.member_id=$1) ORDER BY p.closes_at",[m.id]),
   meetings:await rows(c,"SELECT m.id,m.title,m.starts_at,i.response FROM meetings m JOIN meeting_invites i ON i.meeting_id=m.id AND i.member_id=$1 WHERE m.status='scheduled' AND m.ends_at>now() ORDER BY m.starts_at LIMIT 4",[m.id]),

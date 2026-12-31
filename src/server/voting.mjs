@@ -1,6 +1,7 @@
 import {canSeeAudience} from '../domain/policy.mjs';
 export async function listPolls(auth,token){
  return auth.withMember(token,async(c,member)=>{
+  if(member.isTechnical)return null;
   await c.query('SELECT close_due_polls()');
   const r=await c.query(`SELECT p.id,p.title,p.description,p.audience,p.kind,p.opens_at,p.closes_at,(p.opens_at<=now() AND p.closes_at>now() AND p.status='published') AS open_now,
     p.status, v.option_id AS own_option, EXISTS(SELECT 1 FROM eligible_voters e WHERE e.poll_id=p.id AND e.member_id=$1) AS eligible
@@ -11,6 +12,7 @@ export async function listPolls(auth,token){
 export async function castVote(auth,token,pollId,optionId){
  if(![pollId,optionId].every(v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)))return false;
  return auth.withMember(token,async(c,member)=>{
+  if(member.isTechnical)return null;
   const p=(await c.query('SELECT * FROM polls WHERE id=$1',[pollId])).rows[0];
   if(!p||!canSeeAudience({status:'active',is_board:member.isBoard},p.audience)||p.status!=='published')return false;
   const r=await c.query(`INSERT INTO votes(poll_id,member_id,option_id)
@@ -26,6 +28,7 @@ export async function castVote(auth,token,pollId,optionId){
 export async function pollDetail(auth,token,id){
  if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return null;
  return auth.withMember(token,async(c,m)=>{
+  if(m.isTechnical)return null;
   await c.query('SELECT close_due_polls()');
   const p=(await c.query(`SELECT p.id,p.title,p.description,p.audience,p.kind,p.opens_at,p.closes_at,p.status,p.cancellation_reason,p.rule_id,p.minute_version_id,
    v.option_id AS own_option, EXISTS(SELECT 1 FROM eligible_voters e WHERE e.poll_id=p.id AND e.member_id=$1) AS eligible,

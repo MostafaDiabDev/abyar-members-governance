@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import * as OTPAuth from 'otpauth';
+import {testDb,code} from './helpers/db.mjs';
+import {createAuth} from '../src/server/auth.mjs';
+import {hashPassword} from '../src/server/passwords.mjs';
+import {actions,runAction,authorized} from '../src/server/actions.mjs';
+import {exportReport} from '../src/server/exports.mjs';
+import {listPolls,castVote} from '../src/server/voting.mjs';
+const initial='Synthetic-temp-873#passphrase',own='Synthetic-private-78#passphrase',client='Synthetic-client-37#passphrase';
+test('technical onboarding is non-member, one time, requires TOTP, cannot read or mutate governance, and changes contact safely',async()=>{
+ const w=await testDb(),q=(s,p)=>w.pg.query(s,p),provider={async send(){throw Error('never');},async check(){throw Error('never');}},key=randomBytes(32);
+ const auth=createAuth({db:w.db,key,provider,authMode:'password'}),otp=createAuth({db:w.db,key,provider});
+ const act=(token,name,body={})=>runAction(auth,token,name,body,{authMode:'password'});
+ const input={memberNo:'SYN-DIR',name:'Synthetic director',phone:'+966500000001',email:'director@example.invalid',joinedOn:'2026-01-01',username:'director',temporaryPassword:client};
+ try{
+  const digest=await hashPassword(initial);
+  const {id}= (await q("INSERT INTO portal.members(name,email,status,username,password_hash,password_temp_expires_at) VALUES('Synthetic technical','tech@example.invalid','technical','technical',$1,now()+interval '7 days') RETURNING id",[digest])).rows[0];
+  assert.equal((await q("SELECT count(*)::int AS n FROM portal.members WHERE status='active'")).rows[0].n,0);
+  assert.equal((await q('SELECT member_no,phone,is_board,is_admin FROM portal.members WHERE id=$1',[id])).rows[0].member_no,null);
+  await assert.rejects(q("INSERT INTO portal.members(name,email,status,username,password_hash) VALUES('Duplicate','dup@example.invalid','technical','duplicated',$1)",[digest]));
+  const f=await auth.beginPassword('technical',initial);assert.equal(f.stage,'password_change');assert.equal(await auth.member(f.flowToken),null);
+  const s=await auth.changeTemporaryPassword(f.flowToken,own);assert.equal(s.stage,'complete');const m=await auth.member(s.token);
+  assert.equal(m.isTechnical,true);assert.equal(m.isAdmin,false);assert.equal(m.isBoard,false);assert.equal(await otp.member(s.token),null);
+  await assert.rejects(act(s.token,'technical.create_director',input),code('technical_totp_required'));
+  for(const [name,a] of Object.entries(actions))if(!['account','technical'].includes(a.role))await assert.rejects(act(s.token,name),code('forbidden'));
+  await assert.rejects(authorized(auth,s.token,{role:'member'},()=>true),code('forbidden'));
+  assert.equal(await listPolls(auth,s.token),null);assert.equal(await castVote(auth,s.token,id,id),null);
+  await assert.rejects(exportReport(auth,s.token,'members'),code('forbidden'));
+  const e=await auth.enroll(s.token);assert(e.secret);const generator=new OTPAuth.TOTP({secret:OTPAuth.Secret.fromBase32(e.secret),digits:6,period:30});
+  assert((await auth.confirmEnrollment(s.token,generator.generate())).ok);
+  assert.equal(await auth.member(s.token),null);
+  // Synthetic time-step advance without waiting or weakening runtime replay controls.
+  await q('UPDATE portal.members SET totp_last_step=0 WHERE id=$1',[id]);
+  const f2=await auth.beginPassword('technical',own);assert.equal(f2.stage,'totp');
+  const s2=await auth.check(f2.flowToken,generator.generate());assert.equal(s2.stage,'complete');
+  const director=await act(s2.token,'technical.create_director',input);
+  await assert.rejects(act(s2.token,'technical.create_director',{...input,memberNo:'OTHER',username:'other'}),code('director_setup_closed'));
+  const df=await auth.beginPassword('director',client);assert.equal(df.stage,'password_change');
+  const ds=await auth.changeTemporaryPassword(df.flowToken,'Unique-private-59#passphrase');assert.equal((await auth.member(ds.token)).isAdmin,true);
+  await assert.rejects(act(ds.token,'technical.create_director',input),code('forbidden'));
+  await assert.rejects(act(ds.token,'members.set_status',{id,status:'active',reason:'not a member'}),code('not_found'));
+  const csv=await exportReport(auth,ds.token,'members');assert(!csv.csv.includes('tech@example.invalid'));assert(csv.csv.includes('director@example.invalid'));
+  const audience=await auth.withMember(s2.token,async c=>(await c.query("SELECT audience_allowed('all') a,actor_admin() b,actor_board() d")).rows[0]);assert.deepEqual(audience,{a:false,b:false,d:false});
+  await assert.rejects(w.db.tx(async c=>{await c.query("SELECT set_config('portal.actor_id',$1,true)",[director.id]);await c.query("UPDATE members SET status='active' WHERE id=$1",[id]);}));
+  await assert.rejects(q("INSERT INTO portal.share_entries(member_id,quantity_delta,amount_sar,effective_at,reason,reference,actor_id) VALUES($1,1,10,now(),'test','test',$2)",[id,director.id]));
+  assert.equal((await q("SELECT count(*)::int AS n FROM portal.members WHERE status='active'")).rows[0].n,1);
+  await assert.rejects(act(s2.token,'technical.change_email',{email:'changed@example.invalid',currentPassword:initial}),code('password_verification_failed'));
+  assert((await act(s2.token,'technical.change_email',{email:'changed@example.invalid',currentPassword:own})).relogin);
+  assert.equal(await auth.member(s2.token),null);assert.equal((await q('SELECT email FROM portal.members WHERE id=$1',[id])).rows[0].email,'changed@example.invalid');
+ }finally{await w.close();}
+});

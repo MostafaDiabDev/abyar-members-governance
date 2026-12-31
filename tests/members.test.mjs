@@ -11,7 +11,7 @@ const reason='سبب تجريبي واضح',evidence='REF-1';
 test('every admin/board action denies ordinary members and anonymous callers',async()=>{
  for(const [name,a] of Object.entries(actions)){
   await assert.rejects(runAction(auth,'x'.repeat(43),name,{},w.deps),code('unauthenticated'),name);
-  if(a.role!=='member')await assert.rejects(act(member,name),code('forbidden'),name);
+  if(!['member','account'].includes(a.role))await assert.rejects(act(member,name),code('forbidden'),name);
   if(a.role==='admin')await assert.rejects(act(board,name),code('forbidden'),name);
  }
  await assert.rejects(act(admin,'__proto__'),code('not_found'));await assert.rejects(act(admin,'nope'),code('not_found'));

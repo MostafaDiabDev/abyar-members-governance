@@ -29,11 +29,12 @@ async function readSession(c,token,{lock=false,authMode='otp'}={}){
   greatest(s.created_at,coalesce(s.reauth_at,s.created_at))>now()-interval '10 minutes' AS fresh
   FROM sessions s JOIN members m ON m.id=s.member_id
   WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()
-    AND s.last_seen>now()-interval '20 minutes' AND m.status='active' AND m.auth_version=s.auth_version
+    AND s.last_seen>now()-interval '20 minutes' AND (m.status='active' OR ($2='password' AND m.status='technical')) AND m.auth_version=s.auth_version
     AND s.auth_method=$2 AND ($2='otp' OR (m.password_hash IS NOT NULL AND m.password_temp_expires_at IS NULL))
     AND (m.totp_secret IS NULL OR s.verified_totp) ${lock?'FOR NO KEY UPDATE OF m,s':''}`,[hash(token),authMode]);
 }
-const publicMember=m=>({id:m.id,memberNo:m.member_no,name:m.name,isBoard:m.is_board,isAdmin:canAdmin(m),totpEnabled:!!m.totp_secret});
+const loginStatus=(m,mode)=>m?.status==='active'||(mode==='password'&&m?.status==='technical');
+const publicMember=m=>({isTechnical:m.status==='technical',id:m.id,memberNo:m.member_no,name:m.name,isBoard:m.is_board,isAdmin:canAdmin(m),totpEnabled:!!m.totp_secret});
 async function finish(c,flow,m,verifiedTotp,device){
  const token=freshToken();
  await c.query("UPDATE login_flows SET stage='complete' WHERE token_hash=$1",[flow.token_hash]);
@@ -90,8 +91,8 @@ export function createAuth({db,provider,key,defer=fn=>fn(),log=()=>{},smsDailyLi
    if(!allowed)return null;
    return db.tx(async c=>{
     const m=await first(c,"SELECT *,password_temp_expires_at>now() AS temp_live FROM members WHERE username=$1 FOR NO KEY UPDATE",[username]);
-    const ok=await verifyPassword(password,m?.status==='active'?m.password_hash:null);
-    if(!ok||!m||m.status!=='active'||(m.password_temp_expires_at&&!m.temp_live))return null;
+    const ok=await verifyPassword(password,loginStatus(m,authMode)?m.password_hash:null);
+    if(!ok||!m||!loginStatus(m,authMode)||(m.password_temp_expires_at&&!m.temp_live))return null;
     await c.query("UPDATE login_flows SET stage='locked' WHERE member_id=$1 AND stage NOT IN ('complete','locked')",[m.id]);
     const token=freshToken(),stage=m.totp_secret?'totp':m.password_temp_expires_at?'password_change':'complete';
     const f=await first(c,"INSERT INTO login_flows(token_hash,member_id,auth_version,auth_method,stage,expires_at) VALUES($1,$2,$3,'password',$4,now()+interval '10 minutes') RETURNING token_hash,auth_method",[hash(token),m.id,m.auth_version,stage]);
@@ -108,7 +109,7 @@ export function createAuth({db,provider,key,defer=fn=>fn(),log=()=>{},smsDailyLi
     if(!hint?.member_id)return null;
     const m=await first(c,'SELECT *,password_temp_expires_at>now() AS temp_live FROM members WHERE id=$1 FOR NO KEY UPDATE',[hint.member_id]);
     const f=await first(c,"SELECT * FROM login_flows WHERE token_hash=$1 AND expires_at>now() AND auth_method='password' AND stage='password_change' FOR UPDATE",[hash(token)]);
-    if(!m||!f||m.status!=='active'||m.auth_version!==f.auth_version||!m.temp_live||!validPassword(password,m.username)||await verifyPassword(password,m.password_hash))return null;
+    if(!m||!f||!loginStatus(m,authMode)||m.auth_version!==f.auth_version||!m.temp_live||!validPassword(password,m.username)||await verifyPassword(password,m.password_hash))return null;
     const digest=await hashPassword(password);
     await c.query("SELECT set_config('portal.actor_id',$1,true)",[m.id]);
     const {version}=await first(c,'SELECT rotate_login_credentials($1,$2,$3) AS version',[m.id,m.username,digest]);
@@ -120,7 +121,7 @@ export function createAuth({db,provider,key,defer=fn=>fn(),log=()=>{},smsDailyLi
   async stage(token){
    if(!validToken(token))return null;
    return db.tx(async c=>{
-    const f=await first(c,"SELECT f.stage,f.phone_channel FROM login_flows f LEFT JOIN members m ON m.id=f.member_id WHERE f.token_hash=$1 AND f.expires_at>now() AND f.auth_method=$2 AND f.stage IN ('phone','email','totp','password_change') AND (f.member_id IS NULL OR (m.status='active' AND m.auth_version=f.auth_version))",[hash(token),authMode]);
+    const f=await first(c,"SELECT f.stage,f.phone_channel FROM login_flows f LEFT JOIN members m ON m.id=f.member_id WHERE f.token_hash=$1 AND f.expires_at>now() AND f.auth_method=$2 AND f.stage IN ('phone','email','totp','password_change') AND (f.member_id IS NULL OR ((m.status='active' OR ($2='password' AND m.status='technical')) AND m.auth_version=f.auth_version))",[hash(token),authMode]);
     return f?.stage==='phone'&&!f.phone_channel?'channel':f?.stage??null;
    });
   },
@@ -135,7 +136,7 @@ export function createAuth({db,provider,key,defer=fn=>fn(),log=()=>{},smsDailyLi
     if(!hint?.member_id)return null;
     const m=await first(c,'SELECT id,phone,status,auth_version FROM members WHERE id=$1 FOR NO KEY UPDATE',[hint.member_id]);
     const f=await first(c,"SELECT * FROM login_flows WHERE token_hash=$1 AND expires_at>now() FOR UPDATE",[hash(token)]);
-    if(!m||m.status!=='active'||!f||f.auth_version!==m.auth_version||f.stage!=='phone'||!f.email_sid||f.phone_channel||f.phone_sid)return null;
+    if(!m||!loginStatus(m,authMode)||!f||f.auth_version!==m.auth_version||f.stage!=='phone'||!f.email_sid||f.phone_channel||f.phone_sid)return null;
     if(!await limit(c,'global:sms-day',86400,smsDailyLimit)){log('auth.sms_budget_exhausted');return null;}
     await c.query('UPDATE login_flows SET phone_channel=$2 WHERE token_hash=$1',[f.token_hash,channel]);
     return {phone:m.phone,hash:f.token_hash};
@@ -161,7 +162,7 @@ export function createAuth({db,provider,key,defer=fn=>fn(),log=()=>{},smsDailyLi
     const tries=f.attempts+1;
     await c.query("UPDATE login_flows SET attempts=$2,stage=CASE WHEN $2>=5 THEN 'locked' ELSE stage END WHERE token_hash=$1",[f.token_hash,tries]);
 const failed=async()=>{if(tries>=5){log('auth.flow_locked',{member:m?.id??null,stage:f.stage});if(m)await audit(c,m.id,'login.locked');}return null;};
-    if(!m||m.status!=='active'||m.auth_version!==f.auth_version)return null;
+    if(!m||!loginStatus(m,authMode)||m.auth_version!==f.auth_version)return null;
     if(f.stage==='email'){
      if(!f.email_sid||!await safe(()=>provider.check('email',f.email_sid,code)))return failed();
      await c.query("UPDATE login_flows SET stage='phone',attempts=0 WHERE token_hash=$1",[f.token_hash]);
@@ -176,6 +177,7 @@ const failed=async()=>{if(tries>=5){log('auth.flow_locked',{member:m?.id??null,s
     if(!m.totp_secret||(authMode==='password'&&(!m.password_hash||(m.password_temp_expires_at&&new Date(m.password_temp_expires_at)<=new Date()))))return null;
     const step=validateTotp(decryptSecret(m.totp_secret,key,m.id),code,m.totp_last_step);
     if(step===null)return failed();
+    await c.query("SELECT set_config('portal.actor_id',$1,true)",[m.id]);
     await c.query('UPDATE members SET totp_last_step=$2 WHERE id=$1',[m.id,step]);
     if(authMode==='password'&&m.password_temp_expires_at){await c.query("UPDATE login_flows SET stage='password_change',attempts=0 WHERE token_hash=$1",[f.token_hash]);return {stage:'password_change'};}
     return finish(c,f,m,true,device);
@@ -249,7 +251,7 @@ const failed=async()=>{if(tries>=5){log('auth.flow_locked',{member:m?.id??null,s
    return this.withMember(token,async(c,member,m)=>{
     if(m.totp_secret||Date.now()-new Date(m.proven_at).getTime()>300000)return null;
     if(!await limit(c,'totp:enroll:'+member.id,600,3))return null;
-    const fresh=newTotp(member.memberNo);
+    const fresh=newTotp(member.memberNo||m.username);
     await c.query(`INSERT INTO totp_enrollments(member_id,session_hash,encrypted_secret,expires_at) VALUES($1,$2,$3,now()+interval '5 minutes')
      ON CONFLICT(member_id) DO UPDATE SET session_hash=excluded.session_hash,encrypted_secret=excluded.encrypted_secret,expires_at=excluded.expires_at,attempts=0`,[m.id,m.token_hash,encryptSecret(fresh.secret,key,m.id)]);
     return fresh;

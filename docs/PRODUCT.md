@@ -55,3 +55,5 @@ FR-I01: administrative projects/investments, committees and strategic goals with
 
 ## Future phases, not delivered
 Further Phase 2: full asset register/accounting cash-flow, accounting integrations, specific food-city workflows, detailed 100-day plans and Excel imports for institutional records need approved detailed requirements. Core workspaces and manually recorded sourced fields are implemented in 0.6.0. Phase 3: community/idea bank/deals/opportunities/personal messaging/knowledge hub, integrations including potential Nafath/e-sign and accounting. No real share trading, payments, financial advice or legal signing without a separately approved scope.
+
+FR-A09: The technical operator is a separate non-member account to bootstrap the first director from a dedicated setup page. It can edit its own account and activate TOTP; it cannot view corporate records or participate in governance. The first director must be an actual board member and takes over all member management. No second corporate director or zero-factor setup allowed.

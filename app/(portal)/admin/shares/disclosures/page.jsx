@@ -10,7 +10,7 @@ const ref={name:'reference',label:'مرجع اعتماد القيمة أو ال�
 const amount={name:'amount',label:'القيمة المعتمدة',dir:'ltr',hint:'ريال أو نسبة مئوية وفق النوع. لا تستخدم فواصل الآلاف؛ حتى 4 منازل عشرية (2 للتوزيعات).'};
 export default async function Page({searchParams}){
  const s=await searchParams,who=UUID.test(s.member||'')?s.member:null,page=Math.max(1,Math.min(100000,parseInt(s.page,10)||1)),size=30;
- const {data:d}=await load('admin',async c=>({enabled:await disclosureEnabled(c),people:await rows(c,'SELECT id,name,member_no FROM members ORDER BY member_no'),
+ const {data:d}=await load('admin',async c=>({enabled:await disclosureEnabled(c),people:await rows(c,'SELECT id,name,member_no FROM members WHERE member_no IS NOT NULL ORDER BY member_no'),
   list:await rows(c,`SELECT p.id,p.kind,p.amount::text,p.effective_on::text,p.period_year,p.reference,p.withdrawn,m.name,
    EXISTS(SELECT 1 FROM portfolio_disclosures n WHERE n.supersedes_id=p.id) AS revised,count(*) OVER()::int AS total
    FROM portfolio_disclosures p JOIN members m ON m.id=p.member_id WHERE $1::uuid IS NULL OR p.member_id=$1

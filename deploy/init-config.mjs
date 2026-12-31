@@ -31,7 +31,7 @@ export function initConfig(host,dir=path.join(root,'config'),stage='staging'){
   env('owner.env',{...shared,AUTH_MODE:'password',MIGRATION_DATABASE_URL:ownerUrl,BACKUP_DATABASE_URL:ownerUrl,TOTP_ENCRYPTION_KEY:totp,FILE_STORAGE_BACKEND:'local',FILE_STORAGE_DIR:'/data/files',FILE_ENCRYPTION_KEY:file,BACKUP_KEY_FILE:'/run/abyar-backup/key',MAINTENANCE_CONFIRMED:'false'});
   write('backup-key',randomBytes(48).toString('base64')+'\n',0o444);
   chmodSync(path.join(dir,'backup-key'),0o444); // only the protected parent is traversable; owner container may have another UID
-  write('bootstrap.env.example','BOOTSTRAP_ADMIN_NAME=\nBOOTSTRAP_ADMIN_NUMBER=\nBOOTSTRAP_ADMIN_PHONE=\nBOOTSTRAP_ADMIN_EMAIL=\nBOOTSTRAP_ADMIN_USERNAME=\nBOOTSTRAP_ADMIN_TEMP_PASSWORD=\n');
+  write('bootstrap.env.example','BOOTSTRAP_KIND=director\nBOOTSTRAP_ADMIN_NAME=\nBOOTSTRAP_ADMIN_NUMBER=\nBOOTSTRAP_ADMIN_PHONE=\nBOOTSTRAP_ADMIN_EMAIL=\nBOOTSTRAP_ADMIN_USERNAME=\nBOOTSTRAP_ADMIN_TEMP_PASSWORD=\n');
   const tls=path.join(dir,'tls'),run=args=>execFileSync('openssl',args,{cwd:tls,stdio:['ignore','ignore','pipe']});
   write('tls/server.ext','subjectAltName=DNS:db\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n');
   run(['req','-x509','-newkey','rsa:3072','-nodes','-sha256','-days','3650','-subj','/CN=ABYAR database private CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign,cRLSign','-keyout','ca.key','-out','db-ca.crt']);

@@ -41,3 +41,6 @@
 
 ## 0.1.0 — 27 December 2026
 Foundation: login phases, TOTP, schema, one-vote slice.
+
+### Technical onboarding (D41, pending release)
+- Separate non-member technical operator, initial director setup with TOTP, personal credential/contact editing, excluded from member exports and governance. Migration 009; previous migrations unchanged. No production authorization implied.

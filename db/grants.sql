@@ -69,3 +69,6 @@ GRANT EXECUTE ON FUNCTION portal.progress_institutional_task(uuid,integer,text) 
 -- Password credentials may be initialized on a new member, but never directly updated by runtime.
 GRANT INSERT (username,password_hash,password_temp_expires_at) ON portal.members TO abyar_app;
 GRANT EXECUTE ON FUNCTION portal.issue_initial_credentials(uuid,text,text),portal.rotate_login_credentials(uuid,text,text) TO abyar_app;
+
+-- Technical onboarding is narrow and separate from corporate administration.
+GRANT EXECUTE ON FUNCTION portal.create_initial_director(text,text,text,text,date,text,text),portal.technical_change_email(text) TO abyar_app;
