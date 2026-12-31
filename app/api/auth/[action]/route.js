@@ -14,7 +14,7 @@ export async function GET(req,{params}){
   const member=await auth.member(req.cookies.get(names.session)?.value);
   if(member)return json({stage:'complete'});
   const stage=await auth.stage(req.cookies.get(names.flow)?.value)||'start';
-  return json({stage,...(stage==='channel'?{channels:cfg.phoneChannels}:{})});
+  return json({stage,authMode:cfg.authMode,...(stage==='channel'?{channels:cfg.phoneChannels}:{})});
  }catch{return json({error:'الخدمة غير متاحة حالياً.'},503);}
 }
 export async function POST(req,{params}){
@@ -28,6 +28,19 @@ export async function POST(req,{params}){
   const flow=req.cookies.get(names.flow)?.value,session=req.cookies.get(names.session)?.value;
   const ip=clientIp(req.headers,cfg.proxyHops);
   const set=(res,n,val,age)=>res.cookies.set(n,val,cookieOpts(cfg.secure,age));
+  if(action==='start'&&cfg.authMode==='password'){
+   const r=await auth.beginPassword(body.username,body.password,{ip,device:req.headers.get('user-agent')});if(!r)return json({error:'تعذر تسجيل الدخول. تحقق من اسم المستخدم وكلمة المرور أو حاول لاحقاً.'},400);
+   if(flow)await auth.cancelFlow(flow);
+   const res=json({stage:r.stage});
+   if(r.token){await auth.logout(session);set(res,names.flow,'',0);set(res,names.session,r.token,28800);}
+   else {await auth.logout(session);set(res,names.session,'',0);set(res,names.flow,r.flowToken,600);}
+   return res;
+  }
+  if(action==='password-change'){
+   if(body.password!==body.confirmPassword)return json({error:'كلمتا المرور غير متطابقتين.'},400);
+   const r=await auth.changeTemporaryPassword(flow,body.password,{ip,device:req.headers.get('user-agent')});if(!r)return json({error:'تعذر تغيير كلمة المرور. اختر كلمة جديدة قوية من 15 إلى 128 حرفاً أو أعد تسجيل الدخول.'},400);
+   await auth.logout(session);const res=json({stage:'complete'});set(res,names.flow,'',0);set(res,names.session,r.token,28800);return res;
+  }
   if(action==='start'){
    const r=await auth.begin(body.phone,{ip});if(!r.ok)return invalid();
    if(flow)await auth.cancelFlow(flow);
@@ -45,7 +58,7 @@ export async function POST(req,{params}){
    const res=json({stage:'start'});set(res,names.flow,'',0);if(action==='logout')set(res,names.session,'',0);return res;
   }
   if(action==='stepup'){const r=await auth.stepUpStart(session);return r?json(r):invalid();}
-  if(action==='stepup-check'){const r=await auth.stepUpCheck(session,body.code);return r?json(r):invalid();}
+  if(action==='stepup-check'){const r=await auth.stepUpCheck(session,body.code,{password:body.password});return r?json(r):invalid();}
   if(action==='enroll'){
    const r=await auth.enroll(session);if(!r)return invalid();
    return json({secret:r.secret,qr:await QRCode.toDataURL(r.uri,{margin:2,width:256})});

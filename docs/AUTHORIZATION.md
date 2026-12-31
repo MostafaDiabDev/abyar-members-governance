@@ -56,3 +56,14 @@ The administrator has the same single ballot as any board member.
 History: only administrator can read. Trigger writes history and audit; no runtime insert or mutation grant. Ordinary members cannot read institutional records. Committee tracking never alters is_board, is_admin, voter eligibility or authorization.
 
 FR-A03–04: Login channel selection is an unauthenticated auth-flow operation only (hashed flow cookie, active member, current auth_version, verified email, unexpired challenge, strict Origin and approved enum). It grants no session or role. Existing application role and RLS grants are unchanged; the existing login_flows table grants extend to the channel column.
+
+## D39 / password mode
+| Action | Role | Fresh proof | Constraint |
+|---|---|---|---|
+| members.create | admin | yes | Password mode requires unique username and temporary password; no admin role assignment |
+| members.provision_credentials | admin | yes | Active non-admin existing member with no credentials only; definer rejects reissuance |
+| account.change_credentials | member | yes | Current own password, own identity only; username uniqueness, password confirmation; revoke all sessions and partial flows |
+| POST /api/auth/password-change | proven partial password flow | flow + enrolled TOTP if applicable | Temporary password must still be valid, verified flow/session method, active member/current auth version; no session before successful rotation |
+| POST /api/auth/stepup-check | member | proof | Password in password mode only if no TOTP; enrolled TOTP cannot be bypassed |
+| identity.request_contact / verify_contact | member | as before | Disabled in password mode; no provider call |
+Direct runtime UPDATE on username/password_hash/password_temp_expires_at is forbidden. RLS on governance data is unchanged. The two definer functions have pinned search_path, no PUBLIC grant, validate administrator/subject and do not change roles.

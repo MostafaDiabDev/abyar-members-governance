@@ -1,5 +1,7 @@
 // Stable error codes -> Arabic text. The same codes are raised by database rules and services.
 export const messages={
+ duplicate_username:'اسم المستخدم مستخدم بالفعل.',password_mode_unavailable:'هذا الإجراء متاح في وضع تسجيل الدخول بكلمة المرور فقط.',credentials_already_issued:'لا يمكن إصدار كلمة مرور جديدة من الإدارة بعد إنشاء بيانات الدخول. تواصل مع المسؤول المخول للاستعادة.',password_verification_failed:'تعذر التحقق من كلمة المرور الحالية أو تجاوزت حد المحاولات.',same_credentials:'أدخل اسم مستخدم جديداً أو كلمة مرور جديدة.',verification_deferred:'التحقق عبر الجوال والبريد مؤجل حالياً. تواصل مع الإدارة.',
+
  institutional_archived:'مساحة العمل مؤرشفة؛ لا يمكن تعديل بنودها.',institutional_committee_only:'هذه الخاصية مخصصة للجان.',institutional_board_only:'اختر عضو مجلس نشطاً.',
  policy_disabled:'لا يمكن تنفيذ هذا الإجراء قبل تسجيل اعتماد السياسة في الإعدادات.',
  unauthenticated:'انتهت الجلسة. سجّل الدخول مجدداً.',forbidden:'لا تملك صلاحية تنفيذ هذا الإجراء.',not_found:'العنصر غير موجود أو غير متاح لحسابك.',

@@ -25,7 +25,10 @@
     "worker": "node --env-file-if-exists=.env.local scripts/worker.mjs",
     "crypto:maintain": "node --env-file-if-exists=.env.local scripts/crypto-maintenance.mjs",
     "test:hosting:tls": "TEST_PG_TLS=1 node scripts/pg-test.mjs node tests/ops/hosting-tls.mjs",
-    "release:check": "node scripts/release-check.mjs"
+    "release:check": "node scripts/release-check.mjs",
+    "db:provision-password": "node --env-file-if-exists=.env.local scripts/provision-password.mjs",
+    "test:password:http": "node scripts/pg-test.mjs node tests/e2e/password-http.mjs",
+    "test:password:browser": "node scripts/pg-test.mjs node tests/e2e/password-browser.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1197.0",
