@@ -4,6 +4,7 @@ Version 0.6.0. DONE = implemented and exercised by automated tests listed in TES
 | Work item | Status | Remaining |
 |---|---|---|
 | F01 bootstrap, documentation | DONE | — |
+| FR-A01–04 temporary username/password (D39), forced password rotation and member self-service | Implemented; see PASSWORD_AUTH.md and HANDOFF.md | Client acceptance/recovery/TOTP risk approval and real devices; no deployment |
 | FR-A03–04 email-first login, member-selected approved mobile channel, sessions, step-up, device sessions | DONE (stubbed delivery and real PostgreSQL/HTTP; browser retest pending) | Live SMS/email/WhatsApp delivery test; independent review |
 | TOTP enrolment, login, replay, two-person reset | DONE | Scan with each real authenticator app; O04, O09, O10 |
 | FR-A01/02/05–08 members, import, contact change, suspension, board seat, administrator transfer | DONE | Notice to the *old phone* has no approved channel; old-email notice transport requires approval and live verification |
@@ -26,6 +27,7 @@ Version 0.6.0. DONE = implemented and exercised by automated tests listed in TES
 | Production | OPEN | Every open decision and the DEPLOYMENT.md checklist |
 
 ## Next tasks, in order
+- Temporary mode: review the new auth PR, prepare initial administrator credentials privately, test first login and own credential changes on staging; obtain O13 risk/recovery and release evidence. Resume approved external OTP only when client budget and providers are ready. No live provider is activated.
 1. Client decisions O01–O12 (see DECISIONS.md). O01 blocks any real formal vote; O05 blocks any real personal data.
 2. VPS hosting type selected. Approve provider/region, deploy the 0.6.0 staging stack using HOSTING.md and run live-provider checks (issue #1).
 3. Approve notification provider and live TLS SMTP; verify generic content and old-address security notices.

@@ -18,7 +18,7 @@ lock_ops(){
 env_value(){ sed -n "s/^$2=//p" "$here/config/$1.env"; }
 stage_config(){
    need_config
-   local kind expected host stage
+   local kind expected host stage mode owner_mode
    stage=$(env_value web APP_STAGE); host=$(env_value edge ABYAR_HOST)
    [[ "$host" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] && [ "${#host}" -le 253 ] || { echo "Invalid DNS hostname" >&2; return 1; }
    case "$stage" in
@@ -35,20 +35,23 @@ stage_config(){
        echo "Stage, origin or approval values are missing or inconsistent; no service started." >&2; return 1;
      }
    done
+   mode=$(env_value web AUTH_MODE); owner_mode=$(env_value owner AUTH_MODE); mode=${mode:-otp}; owner_mode=${owner_mode:-otp}
+   [[ "$mode" =~ ^(otp|password)$ ]] && [ "$mode" = "$owner_mode" ] || { echo "Authentication mode must be explicit and consistent between web and owner." >&2; return 1; }
 }
 release_gate(){
    stage_config || return 1
    [ "$(env_value web APP_STAGE)" = production ] || return 0
-   local evidence="$here/config/release-evidence.json" root
+   local evidence="$here/config/release-evidence.json" root mode
+   mode=$(env_value web AUTH_MODE); mode=${mode:-otp}
    root=$(cd "$here/.." && pwd)
    [ -f "$evidence" ] || { echo "Production remains blocked: private release evidence required." >&2; return 1; }
    # Structural check only. Owner must independently verify signed evidence and exact revision.
    if command -v node >/dev/null && node -e 'process.exit(Number(process.versions.node.split(".")[0])>=24?0:1)'; then
-     node "$root/scripts/release-check.mjs" "$evidence"
+     node "$root/scripts/release-check.mjs" "$evidence" "$mode"
    else
      docker run --rm --network none --read-only --user "$(id -u):$(id -g)" \
        -v "$root/scripts/release-check.mjs:/work/scripts/release-check.mjs:ro" -v "$root/package.json:/work/package.json:ro" \
-       -v "$evidence:/work/evidence.json:ro" node:24-bookworm node /work/scripts/release-check.mjs /work/evidence.json
+       -v "$evidence:/work/evidence.json:ro" node:24-bookworm node /work/scripts/release-check.mjs /work/evidence.json "$mode"
    fi
 }
 check_health(){
@@ -86,7 +89,7 @@ backup_stack(){
 # Never source environment files into the operator shell.
 command=${1:-help}
 case "$command" in
- prepare|bootstrap|start|backup|backup-cycle|export-backups|upgrade|stop) lock_ops;;
+ prepare|bootstrap|provision-password|start|backup|backup-cycle|export-backups|upgrade|stop) lock_ops;;
 esac
 case "$command" in
  init|init-production)
@@ -120,6 +123,13 @@ case "$command" in
    [ -f "$here/config/bootstrap.env" ] || { echo "Fill config/bootstrap.env from bootstrap.env.example (authorized contacts only; synthetic in staging)." >&2; exit 2; }
    dc run --rm -T --env-from-file "$here/config/bootstrap.env" owner node scripts/bootstrap.mjs
    echo "Securely remove the temporary bootstrap.env file after success. Normal login verification remains mandatory."
+   ;;
+ provision-password)
+   release_gate
+   [ -f "$here/config/credential.env" ] || { echo "Fill private credential.env; confirmed offline maintenance and owner-approved recovery are required." >&2; exit 2; }
+   stop_public
+   dc run --rm -T -e MAINTENANCE_CONFIRMED=true --env-from-file "$here/config/credential.env" owner node scripts/provision-password.mjs
+   echo "Credential issued. Remove credential.env securely; services remain stopped until reviewed start."
    ;;
  start) start_stack;;
  backup) backup_stack;;
@@ -159,5 +169,5 @@ case "$command" in
    ;;
  status) need_config; dc ps;;
  stop) need_config; stop_public;;
- help|*) echo "Usage: $0 {init staging.example.com|init-production portal.example.com --plan-only|prepare|bootstrap|start|health|backup|backup-cycle --approved-window|export-backups /absolute/new.tar|upgrade --approved|status|stop}";;
+ help|*) echo "Usage: $0 {init staging.example.com|init-production portal.example.com --plan-only|prepare|bootstrap|provision-password|start|health|backup|backup-cycle --approved-window|export-backups /absolute/new.tar|upgrade --approved|status|stop}";;
 esac

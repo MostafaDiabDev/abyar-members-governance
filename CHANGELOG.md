@@ -1,4 +1,9 @@
 # Changelog
+
+## Unreleased — D39 temporary password mode
+- Invite-only username/password with forced first-login rotation, seven-day temporary expiry, optional enrolled TOTP and password-based step-up; preserve legacy OTP mode without fallback.
+- Administrator create/provision initial access; member-only change of username/password, revocation, scoped recovery, salted scrypt, migration 008 and mode-specific production evidence; no deployment or approvals changed.
+
 ## 0.6.0 — 28 December 2026 (institutional release candidate)
 - Added projects/investments, committees, strategic goals, tasks, milestones, contracts, risks and metrics; independent board scope and immutable revision history.
 - Added executive indicators, title-only scoped search, private ideas, print-to-PDF via browser, theme preference and install metadata/icon assets (no private-data cache).

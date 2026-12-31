@@ -1,6 +1,7 @@
 {
   "version": "0.6.0",
   "revision": "",
+  "auth_mode": "otp",
   "evidence": {
     "governance_quorum_and_rules": {
       "status": "pending",
@@ -23,6 +24,14 @@
       "reference": ""
     },
     "approved_email_otp_delivery": {
+      "status": "pending",
+      "reference": ""
+    },
+    "temporary_password_authentication": {
+      "status": "pending",
+      "reference": ""
+    },
+    "temporary_mode_risk_acceptance": {
       "status": "pending",
       "reference": ""
     },

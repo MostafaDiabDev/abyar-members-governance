@@ -12,6 +12,7 @@ const boardExcept=async(c,...ids)=>(await rows(c,"SELECT id FROM members WHERE i
 export const identity={
  // Own contact change: prove the new channel first, then administrative approval applies it.
  'identity.request_contact':{role:'member',fresh:true,input:shape({channel:v.oneOf(['phone','email']),value:v.text(3,254),reason}),async run(c,{member,m,input,deps}){
+  if(deps.authMode==='password')throw new AppError('verification_deferred');
   const value=contact(input.channel,input.value);if(value===m[input.channel])throw new AppError('same_contact');
   // Reserve before any provider call. Both failed sends and successful sends consume the quota.
   if(await one(c,"SELECT 1 FROM identity_requests WHERE subject_id=$1 AND kind='contact_change' AND status IN ('verifying','pending')",[member.id]))throw new AppError('request_already_open');
@@ -35,6 +36,7 @@ export const identity={
   return {id:r.id};
  }},
  'identity.verify_contact':{role:'member',input:shape({id:v.id,code:v.text(6,6)}),async run(c,{member,input,deps}){
+  if(deps.authMode==='password')throw new AppError('verification_deferred');
   const r=await need(c,"SELECT id,new_phone,verify_sid,verify_attempts FROM identity_requests WHERE id=$1 AND subject_id=$2 AND requested_by=$2 AND status='verifying' AND expires_at>now() FOR UPDATE",[input.id,member.id]);
   if(!r.verify_sid||r.verify_attempts>=5)throw new AppError('request_not_open');
   await c.query('UPDATE identity_requests SET verify_attempts=verify_attempts+1 WHERE id=$1',[r.id]);

@@ -1,19 +1,40 @@
 import {AppError} from '../errors.mjs';
+import {normalizeUsername,validPassword,hashPassword} from '../passwords.mjs';
 import {shape,v} from '../validate.mjs';
 import {one,need,audit,notify,rows,change} from './common.mjs';
 const fields={memberNo:v.text(1,30),name:v.text(2,150),joinedOn:v.day};
 export const createFields={...fields,phone:v.phone,email:v.email,isBoard:v.bool};
-export async function insertMember(c,actor,i,source){
- const r=await one(c,'INSERT INTO members(member_no,name,phone,email,is_board,joined_at) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[i.memberNo,i.name,i.phone,i.email,i.isBoard,i.joinedOn]);
+const usernameRule=x=>{const u=normalizeUsername(x);if(!u)throw Error('اسم مستخدم بالإنجليزية (3–40 حرفاً أو رقماً، ويمكن استخدام . _ -)');return u;};
+const passwordRule=x=>{if(!validPassword(x))throw Error('كلمة مرور من 15 إلى 128 حرفاً، دون أحرف تحكم');return x;};
+const credentialFields={username:v.opt(usernameRule),temporaryPassword:v.opt(passwordRule)};
+async function initialDigest(i){
+ if(!i.username||!validPassword(i.temporaryPassword,i.username))throw new AppError('invalid_input',400,{fields:{username:!i.username?'مطلوب':undefined,temporaryPassword:'كلمة مرور قوية من 15 إلى 128 حرفاً لا تحتوي اسم المستخدم'}});
+ return hashPassword(i.temporaryPassword);
+}
+export async function insertMember(c,actor,i,source,digest=null){
+ const r=await one(c,`INSERT INTO members(member_no,name,phone,email,is_board,joined_at,username,password_hash,password_temp_expires_at)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $8::text IS NULL THEN NULL ELSE now()+interval '7 days' END) RETURNING id`,[i.memberNo,i.name,i.phone,i.email,i.isBoard,i.joinedOn,digest?i.username:null,digest]);
  await audit(c,actor,'member.created','member',r.id,{memberNo:i.memberNo,isBoard:i.isBoard,source});
  return r.id;
 }
 const target=(c,id)=>need(c,'SELECT id,name,status,is_board,is_admin FROM members WHERE id=$1 FOR NO KEY UPDATE',[id]);
-export const revokeAll=(c,id)=>c.query('UPDATE sessions SET revoked_at=now() WHERE member_id=$1 AND revoked_at IS NULL',[id]);
+export const revokeAll=async(c,id)=>{
+ await c.query('UPDATE sessions SET revoked_at=now() WHERE member_id=$1 AND revoked_at IS NULL',[id]);
+ await c.query("UPDATE login_flows SET stage='locked' WHERE member_id=$1 AND stage NOT IN ('complete','locked')",[id]);
+};
 const reason=v.text(5,500);
 export const members={
- 'members.create':{role:'admin',fresh:true,input:shape(createFields),async run(c,{member,input}){
-  const id=await insertMember(c,member,input,'form');if(input.isBoard)await tellBoard(c,member,input.name,true,id);return {id};
+ 'members.create':{role:'admin',fresh:true,input:shape({...createFields,...credentialFields}),async run(c,{member,input,deps}){
+  const mode=deps.authMode||'otp';
+  if(mode!=='password'&&(input.username||input.temporaryPassword))throw new AppError('password_mode_unavailable');
+  const digest=mode==='password'?await initialDigest(input):null;
+  const id=await insertMember(c,member,input,'form',digest);if(input.isBoard)await tellBoard(c,member,input.name,true,id);return {id};
+ }},
+ 'members.provision_credentials':{role:'admin',fresh:true,input:shape({id:v.id,...credentialFields}),async run(c,{member,input,deps}){
+  if(deps.authMode!=='password')throw new AppError('password_mode_unavailable');
+  const digest=await initialDigest(input);
+  if(!(await one(c,'SELECT issue_initial_credentials($1,$2,$3) AS issued',[input.id,input.username,digest])).issued)throw new AppError('credentials_already_issued');
+  await audit(c,member,'member.credentials_issued','member',input.id);return {id:input.id};
  }},
  'members.update':{role:'admin',fresh:true,input:shape({id:v.id,...fields}),async run(c,{member,input}){
   const old=await need(c,'SELECT member_no,name,joined_at FROM members WHERE id=$1 FOR NO KEY UPDATE',[input.id]);
