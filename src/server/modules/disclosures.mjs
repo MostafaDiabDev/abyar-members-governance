@@ -30,7 +30,7 @@ async function insert(c,member,p){
 export const disclosures={
  'disclosures.record':{role:'admin',fresh:true,input:shape({memberId:v.id,kind:v.oneOf(disclosureKinds),effectiveOn:v.day,periodYear:v.opt(v.int(1900,9999)),amount,reference:ref}),async run(c,{member,input:i}){
   if((i.kind==='dividend')!==(i.periodYear!==null))throw new AppError('invalid_input',400,{fields:{periodYear:'سنة التوزيع مطلوبة للتوزيعات فقط'}});
-  await need(c,'SELECT id FROM members WHERE id=$1',[i.memberId]);
+  await need(c,'SELECT id FROM members WHERE id=$1 AND member_no IS NOT NULL',[i.memberId]);
   return insert(c,member,{...i,amount:amountFor(i.kind,i.amount),withdrawn:false,supersedesId:null});
  }},
  'disclosures.revise':{role:'admin',fresh:true,input:shape({id:v.id,withdrawn:v.bool,amount:v.opt(amount),reference:ref}),async run(c,{member,input:i}){

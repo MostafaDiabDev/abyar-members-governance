@@ -67,3 +67,12 @@ FR-A03–04: Login channel selection is an unauthenticated auth-flow operation o
 | POST /api/auth/stepup-check | member | proof | Password in password mode only if no TOTP; enrolled TOTP cannot be bypassed |
 | identity.request_contact / verify_contact | member | as before | Disabled in password mode; no provider call |
 Direct runtime UPDATE on username/password_hash/password_temp_expires_at is forbidden. RLS on governance data is unchanged. The two definer functions have pinned search_path, no PUBLIC grant, validate administrator/subject and do not change roles.
+
+## D41 / technical onboarding (009)
+| Action | Role | Fresh proof | Constraint |
+|---|---|---|---|
+| /technical | technical | no | Only boolean indicating setup closed; no member details |
+| technical.create_director | technical | yes | Password-mode, enrolled and verified TOTP, no corporate membership row exists; single director is board member with expiring credentials |
+| technical.change_email | technical | yes | Current own password, own contact only (not an OTP factor); revoke sessions and flows |
+| account.change_credentials, sessions.revoke, sessions.revoke_others, /profile, /security | account | As before | Self only; account includes normal members and technical operator |
+The technical status has no membership number or phone, never passes member/board/admin authorization or RLS audience checks. No company exports, shares, documents, polls, minutes, meetings, settings policies, account resets or identity requests. Database constraints and narrow definers prevent conversion or second director, and protect against a technical UUID being inserted into membership-dependent governance data. Corporate administrators cannot manage the technical identity via member endpoints. The low-privilege server DB login retains its pre-existing auth-table access; arbitrary code execution as that login is not a defended threat. Owner-only offline bootstrap and recovery remain gated.

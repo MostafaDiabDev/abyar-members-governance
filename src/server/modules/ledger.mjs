@@ -7,7 +7,7 @@ export async function insertEntry(c,actor,e,source,corrects=null){
 }
 export const ledger={
  'shares.record':{role:'admin',fresh:true,input:shape({memberId:v.id,kind:v.oneOf(['contribution','adjustment']),...entryFields}),async run(c,{member,input}){
-  await need(c,'SELECT id FROM members WHERE id=$1',[input.memberId]);const id=await insertEntry(c,member,input,'form');await notify(c,[input.memberId],'سُجلت حركة جديدة في سجل مساهماتك','ledger',id);return {id};
+  await need(c,'SELECT id FROM members WHERE id=$1 AND member_no IS NOT NULL',[input.memberId]);const id=await insertEntry(c,member,input,'form');await notify(c,[input.memberId],'سُجلت حركة جديدة في سجل مساهماتك','ledger',id);return {id};
  }},
  // History is never edited: a correction appends the exact opposite entry, linked to the original.
  'shares.correct':{role:'admin',fresh:true,input:shape({id:v.id,reason:v.text(5,500),reference:v.text(1,200)}),async run(c,{member,input}){

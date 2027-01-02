@@ -59,3 +59,5 @@ The optimized-server HTTP regression can also run without Chromium: `npm run bui
 
 ## D39 password mode
 `tests/password-login.test.mjs` tests explicit mode and production gate, scrypt hashing, admin issuance, duplicate name, no session before forced rotation, TOTP/replay, suspension, credential-mode isolation, own edits/revocation, failed current password, no provider calls, denied direct SQL and role checks. Use `npm run test:password:http` and `npm run test:password:browser` after optimized build for actual HTTP and Chromium browser flows against disposable real PostgreSQL. Never use real user credentials. See HANDOFF for exact results.
+
+D41: tests/technical-admin.test.mjs covers null membership identity, temporary password rotation, no OTP fallback, all forbidden corporate actions/exports/votes, TOTP requirement and proof, one-time director creation, client rotation, member list exclusion, RLS audience checks, non-conversion/ledger guard, own contact change and session invalidation. Test with real PostgreSQL before production.

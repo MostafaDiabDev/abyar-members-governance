@@ -36,3 +36,5 @@ Version 0.6.0. DONE = implemented and exercised by automated tests listed in TES
 6. Record approved policies only after written decisions; O11 needs actual financial sources/values and authority, O06 calendar integration requires separate approval. Keep optional policies off otherwise. Use RELEASE.md to collect acceptance evidence.
 
 For each change: identify requirement IDs, add negative tests, add a new migration (never edit an applied one), update this table.
+
+| FR-A09 technical operator onboarding (D41–D42) | Implemented; migration 009, dedicated setup page, isolated account and initial director issuance | Real PostgreSQL/browser, independent security and UAT acceptance; no production gate change |

@@ -30,7 +30,7 @@ export async function previewImport(auth,token,kind,data,filename){
     for(const l of lines)if(l.value){const x=l.value[k];if(db.has(x))l.errors.push(columns[k]+': مسجل لعضو حالي');if(seen.has(x))l.errors.push(`${columns[k]}: مكرر في السطر ${seen.get(x)}`);else seen.set(x,l.line);}
    }
   }else{
-   const known=new Map((await rows(c,'SELECT m.id,m.member_no,coalesce(sum(s.quantity_delta),0)::text AS q,(coalesce(sum(s.amount_sar),0)*100)::bigint::text AS a FROM members m LEFT JOIN share_entries s ON s.member_id=m.id GROUP BY m.id')).map(m=>[m.member_no,{id:m.id,q:BigInt(m.q),a:BigInt(m.a)}]));
+   const known=new Map((await rows(c,'SELECT m.id,m.member_no,coalesce(sum(s.quantity_delta),0)::text AS q,(coalesce(sum(s.amount_sar),0)*100)::bigint::text AS a FROM members m LEFT JOIN share_entries s ON s.member_id=m.id WHERE m.member_no IS NOT NULL GROUP BY m.id')).map(m=>[m.member_no,{id:m.id,q:BigInt(m.q),a:BigInt(m.a)}]));
    const cents=t=>{const neg=t.startsWith('-'),[w,f='']=t.replace('-','').split('.');return (neg?-1n:1n)*(BigInt(w)*100n+BigInt(f.padEnd(2,'0')));};
    for(const l of lines)if(l.value){const m=known.get(l.value.memberNo),x=l.value;if(!m){l.errors.push('رقم العضوية غير موجود');continue;}
     const a=cents(x.amount);if(!x.quantity&&!a)l.errors.push('أدخل عدد أسهم أو مبلغاً');if(x.kind==='contribution'&&(x.quantity<0||a<0n))l.errors.push('المساهمة لا تقبل قيمة سالبة');if(x.effectiveOn>new Date(Date.now()+108e5).toISOString().slice(0,10))l.errors.push('تاريخ مستقبلي');

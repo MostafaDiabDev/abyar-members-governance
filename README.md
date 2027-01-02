@@ -53,3 +53,5 @@ docs/             Product, security, API and handoff contracts
 No automatic paid CI, hosting, SMS sends or public deployment are enabled.
 
 Temporary authentication setup and migration: [PASSWORD_AUTH.md](docs/PASSWORD_AUTH.md). No provider keys, production deployment or approval are included.
+
+**Technical onboarding (D41):** an optional owner-provisioned, non-member technical account can create the first corporate director after enrolling TOTP. It never votes or reads corporate records. See docs/PASSWORD_AUTH.md and docs/AUTHORIZATION.md; production remains separately gated.

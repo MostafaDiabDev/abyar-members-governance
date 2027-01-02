@@ -29,7 +29,7 @@ test('real 0.5.0 -> 0.6.0 upgrade preserves prior disclosure, legacy financial r
   await migrate();await migrate();
   assert.equal((await db.query("SELECT stage FROM portal.login_flows WHERE token_hash='legacy'")).rows[0].stage,'locked');
   const after=(await db.query('SELECT name,checksum FROM public.abyar_migrations ORDER BY name')).rows;
-  assert.deepEqual(after.slice(0,5),before);assert.equal(after.length,8);assert.match(after[4].name,/005_member_disclosures/);assert.match(after[5].name,/006_institutional_workspace/);assert.match(after[6].name,/007_email_first_login/);assert.match(after[7].name,/008_temporary_password_login/);
+  assert.deepEqual(after.slice(0,5),before);assert.equal(after.length,9);assert.match(after[4].name,/005_member_disclosures/);assert.match(after[5].name,/006_institutional_workspace/);assert.match(after[6].name,/007_email_first_login/);assert.match(after[7].name,/008_temporary_password_login/);assert.match(after[8].name,/009_technical_super_admin/);
   assert.deepEqual((await db.query('SELECT username,password_hash FROM portal.members WHERE id=$1',[m])).rows[0],{username:null,password_hash:null});
   assert.equal((await db.query('SELECT amount_sar::text FROM portal.share_entries WHERE member_id=$1',[m])).rows[0].amount_sar,'13.55');
   assert.equal((await db.query('SELECT amount_sar::text FROM portal.dividends WHERE member_id=$1',[m])).rows[0].amount_sar,'1.23');

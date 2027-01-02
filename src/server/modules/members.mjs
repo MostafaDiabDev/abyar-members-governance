@@ -17,7 +17,7 @@ export async function insertMember(c,actor,i,source,digest=null){
  await audit(c,actor,'member.created','member',r.id,{memberNo:i.memberNo,isBoard:i.isBoard,source});
  return r.id;
 }
-const target=(c,id)=>need(c,'SELECT id,name,status,is_board,is_admin FROM members WHERE id=$1 FOR NO KEY UPDATE',[id]);
+const target=(c,id)=>need(c,'SELECT id,name,status,is_board,is_admin FROM members WHERE id=$1 AND member_no IS NOT NULL FOR NO KEY UPDATE',[id]);
 export const revokeAll=async(c,id)=>{
  await c.query('UPDATE sessions SET revoked_at=now() WHERE member_id=$1 AND revoked_at IS NULL',[id]);
  await c.query("UPDATE login_flows SET stage='locked' WHERE member_id=$1 AND stage NOT IN ('complete','locked')",[id]);
@@ -37,7 +37,7 @@ export const members={
   await audit(c,member,'member.credentials_issued','member',input.id);return {id:input.id};
  }},
  'members.update':{role:'admin',fresh:true,input:shape({id:v.id,...fields}),async run(c,{member,input}){
-  const old=await need(c,'SELECT member_no,name,joined_at FROM members WHERE id=$1 FOR NO KEY UPDATE',[input.id]);
+  const old=await need(c,'SELECT member_no,name,joined_at FROM members WHERE id=$1 AND member_no IS NOT NULL FOR NO KEY UPDATE',[input.id]);
   await c.query('UPDATE members SET member_no=$2,name=$3,joined_at=$4 WHERE id=$1',[input.id,input.memberNo,input.name,input.joinedOn]);
   await audit(c,member,'member.updated','member',input.id,{from:{memberNo:old.member_no,joined:old.joined_at},to:{memberNo:input.memberNo,joined:input.joinedOn},nameChanged:old.name!==input.name});
  }},

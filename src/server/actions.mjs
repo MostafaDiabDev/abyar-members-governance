@@ -7,10 +7,11 @@ import {ledger} from './modules/ledger.mjs';
 import {content} from './modules/content.mjs';
 import {disclosures} from './modules/disclosures.mjs';
 import {institutional} from './modules/institutional.mjs';
+import {technical} from './modules/technical.mjs';
 import {account} from './modules/account.mjs';
 // Central registry: role and step-up requirements are declared next to each action and enforced here, once.
-export const actions={...members,...identity,...polls,...meetings,...ledger,...content,...disclosures,...institutional,...account};
-export const hasRole=(member,role)=>role==='member'||(role==='board'&&member.isBoard)||(role==='admin'&&member.isAdmin);
+export const actions={...members,...identity,...polls,...meetings,...ledger,...content,...disclosures,...institutional,...account,...technical};
+export const hasRole=(member,role)=>role==='account'||(role==='technical'&&member.isTechnical)||(role==='member'&&!member.isTechnical)||(role==='board'&&member.isBoard)||(role==='admin'&&member.isAdmin);
 // Runs fn in the caller's transaction after re-reading the live session, role and step-up state from the database.
 export async function authorized(auth,token,{role,fresh=false},fn){
  const r=await auth.withMember(token,async(c,member,m)=>{

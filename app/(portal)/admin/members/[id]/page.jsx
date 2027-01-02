@@ -9,7 +9,7 @@ import * as L from '../../../../../src/domain/labels.mjs';
 const reason=[{name:'reason',label:'السبب',type:'textarea',max:500}];
 export default async function Page({params}){
  const {id}=await params,{member,m:session,data:d}=await load('admin',async(c,u)=>{if(!UUID.test(id))throw new AppError('not_found',404);
-  const m=await need(c,'SELECT id,member_no,name,phone,email,username,password_temp_expires_at,status,is_board,is_admin,joined_at,totp_secret IS NOT NULL AS totp FROM members WHERE id=$1',[id]);
+  const m=await need(c,'SELECT id,member_no,name,phone,email,username,password_temp_expires_at,status,is_board,is_admin,joined_at,totp_secret IS NOT NULL AS totp FROM members WHERE id=$1 AND member_no IS NOT NULL',[id]);
   if(id!==u.id)await audit(c,u,'member.viewed','member',id); // access to another person's record is itself recorded
   return {m,sum:await one(c,'SELECT sum(quantity_delta)::text AS q,sum(amount_sar)::text AS a FROM share_entries WHERE member_id=$1',[id]),sessions:(await one(c,'SELECT count(*)::int AS n FROM sessions s JOIN members m ON m.id=s.member_id WHERE member_id=$1 AND revoked_at IS NULL AND expires_at>now() AND s.auth_version=m.auth_version',[id])).n,
    log:await rows(c,"SELECT a.id::text,a.action,a.details,a.created_at,m.name FROM audit_events a LEFT JOIN members m ON m.id=a.actor_id WHERE (a.entity_type='member' AND a.entity_id=$1::text) OR (a.entity_type='identity_request' AND a.details->>'subject'=$1::text) ORDER BY a.id DESC LIMIT 30",[id])};}),{m}=d,self=m.id===member.id,passwordMode=session.auth_method==='password';

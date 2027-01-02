@@ -49,7 +49,7 @@ export const identity={
  // On behalf of a member who lost access. Always needs a different board member to approve (enforced in SQL).
  'identity.request_for_member':{role:'board',fresh:true,input:shape({memberId:v.id,kind:v.oneOf(['phone','email','totp_reset']),value:v.opt(v.text(3,254)),reason,evidence}),async run(c,{member,input}){
   if(input.memberId===member.id)throw new AppError('self_change');
-  const s=await need(c,'SELECT id,phone,email,totp_secret IS NOT NULL AS enrolled FROM members WHERE id=$1',[input.memberId]);
+  const s=await need(c,'SELECT id,phone,email,totp_secret IS NOT NULL AS enrolled FROM members WHERE id=$1 AND member_no IS NOT NULL',[input.memberId]);
   let phone=null,email=null;
   if(input.kind==='totp_reset'){if(!s.enrolled)throw new AppError('not_enrolled');}
   else{const value=contact(input.kind,input.value??'');if(value===s[input.kind])throw new AppError('same_contact');await ensureFree(c,input.kind,value);if(input.kind==='phone')phone=value;else email=value;}
